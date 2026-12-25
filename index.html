@@ -8,11 +8,11 @@ main{max-width:560px;margin:auto;padding:16px}h1{font:600 28px ui-rounded,system
 button,input,select{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid #cfc8b8;padding:8px 14px;color:#2C302E;background:#FFFFFF}
 input,select{width:100%;margin-bottom:8px}button{cursor:pointer}.p{background:#283027;color:#FFF9F1}
 .row{flex-wrap:wrap;display:flex;justify-content:space-between;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid #d9d2c3}.row small{display:block;opacity:.7}
-.card{border-radius:20px;padding:14px;margin:12px 0;background:#DDE5D3}.blue{background:#D5E0E4}.yellow{background:#EFE5BF}.peach{background:#F1D9C5}.card h2{margin:0}h2 button{background:none;border:0;padding:0;font-weight:700}.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.on{background:#F1D9C5}
+.card{border-radius:18px;padding:6px 14px;margin:8px 0;background:#DDE5D3}.blue{background:#D5E0E4}.yellow{background:#EFE5BF}.peach{background:#F1D9C5}.card h2{margin:0}h2 button{background:none;border:0;padding:0;font-weight:700}.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.on{background:#F1D9C5}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#FFFFFF;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}nav button{flex:1;padding:4px;border:0}
 .big{font-size:34px;font-weight:700}.bar{height:10px;background:#F1D9C5;border-radius:5px}
 #sheet{position:fixed;inset:0;background:#FFF9F1;overflow:auto;padding:calc(16px + env(safe-area-inset-top)) 16px 40px;z-index:2}[hidden]{display:none}
-</style></head><body><main id="app">Loading…</main><nav id="nav" hidden></nav><div id="sheet" hidden></div>
+.add{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.add button{padding:6px 2px}.slim{display:flex;justify-content:space-between;align-items:center}.slim small{opacity:.7}.dark{background:#283027;color:#fff;padding:14px}.dark .row{border-color:#4a554a;padding:6px 0}.dark .row small{opacity:.8}</style></head><body><main id="app">Loading…</main><nav id="nav" hidden></nav><div id="sheet" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const SUPABASE_URL='https://ieywmujrdurkqqbufnyv.supabase.co', SUPABASE_KEY='sb_publishable_44J9eFwOuY-Q-YEdmx0fSw_e5F3AM3y';
@@ -47,7 +47,7 @@ function owes(){let n=0;for(const {data:t} of of('tx')){const s=t.person===P[0]?
 return Math.abs(n)<.01?'All settled':(n>0?P[1]+' owes '+P[0]:P[0]+' owes '+P[1])+' '+rm(Math.abs(n))}
 const row=(a,b,c='')=>`<div class="row"><div>${esc(a)}<small>${esc(b)}</small></div><div>${c}</div></div>`;
 const btn=(a,l,v='',cls='')=>`<button class="${cls}" data-a="${a}" data-v="${v}">${l}</button>`;
-const edit=r=>btn('edit','Edit',r.id);
+const edit=r=>(['bill','event','task'].includes(r.kind)&&(r.data.date||r.data.due)&&!r.data.done?btn('rem','Remind me',r.id):'')+btn('edit','Edit',r.id);
 const none='<p>Nothing here yet. Add your first one.</p>';
 const add=k=>btn('add','Add '+(k==='tx'?'transaction':k),k,'p');
 const by=k=>(a,b)=>String(a.data[k]).localeCompare(b.data[k]);
@@ -74,13 +74,13 @@ return `<h2>Safe to Spend until ${dmy(till)}</h2><div class="big">${rm(cash-bill
 function view(){const m=today().slice(0,7),bills=of('bill').filter(b=>!b.data.done).sort(by('due')),cash=sum(of('account'),bal);
 const events=of('event').filter(e=>e.data.date>=today()).sort(by('date')),tx=of('tx').sort(by('date')).reverse();
 if(tab==='Home'){const t=today(),q=(k,l,v)=>btn('quick',l,k+'|'+v);
-const card=(c,title,to,body)=>`<div class="card ${c}" data-a="go" data-v="${to}"><h2>${btn('go',title+' ›',to)}</h2>${body}</div>`;
+const card=(c,title,to,body)=>`<div class="card ${c}${body.startsWith(none)?' slim':''}" data-a="go" data-v="${to}"><h2>${btn('go',title+' ›',to)}</h2>${body.startsWith(none)?'<small>Nothing yet</small>':body}</div>`;
 const debts=of('debt').filter(owed).sort(by('due')),tasks=of('task').filter(x=>!x.data.done).sort(by('due'));
-const tag=d=>d<t?'OVERDUE':'DUE TODAY';
-const urgent=[...bills.filter(b=>b.data.due<=t).map(b=>[tag(b.data.due)+': '+b.data.name,rm(b.data.amount),'Money|Bills']),...debts.filter(d=>d.data.due<=t).map(d=>[tag(d.data.due)+': '+d.data.name,rm(d.data.min),'Money|Debts']),...tasks.filter(x=>x.data.due&&x.data.due<=t).map(x=>[tag(x.data.due)+': '+x.data.title,x.data.who,'Tasks|'])];
-return `<h1>Our Home</h1><div class="chips">${q('tx','+ Expense','Expense')}${q('tx','+ Income','Income')}${q('tx','+ Transfer','Transfer')}${q('bill','+ Bill','')}${q('event','+ Event','')}${q('task','+ Task','')}</div>`+
-(urgent.length?`<div class="card peach">${urgent.map(u=>`<div data-a="go" data-v="${u[2]}">${row(u[0],'Tap to open ›',u[1])}</div>`).join('')}</div>`:'<div class="card">Nothing overdue or due today.</div>')+
-`<div class="card">${safe()}</div>`+card('','Accounts','Money|Accounts',of('account').map(a=>row(a.data.name,a.data.owner,rm(bal(a)))).join('')||none)+
+const tm=new Date(Date.parse(t)+864e5).toISOString().slice(0,10),tag=d=>d<t?'OVERDUE':d===t?'TODAY':'TOMORROW';
+const urgent=[...events.filter(e=>e.data.date<=tm&&e.data.type!=='Work').map(e=>[tag(e.data.date)+': '+e.data.title,e.data.time||'','Calendar|']),...bills.filter(b=>b.data.due<=tm).map(b=>[tag(b.data.due)+': '+b.data.name,rm(b.data.amount),'Money|Bills']),...debts.filter(d=>d.data.due<=tm).map(d=>[tag(d.data.due)+': '+d.data.name,rm(d.data.min),'Money|Debts']),...tasks.filter(x=>x.data.due&&x.data.due<=tm).map(x=>[tag(x.data.due)+': '+x.data.title,x.data.who,'Tasks|'])];
+return `<h1>Our Home</h1><div class="add">${q('tx','+ Expense','Expense')}${q('tx','+ Income','Income')}${q('tx','+ Transfer','Transfer')}${q('bill','+ Bill','')}${q('event','+ Event','')}${q('task','+ Task','')}</div>`+
+(urgent.length?`<div class="card peach"><b>Don’t forget</b>${urgent.map(u=>`<div data-a="go" data-v="${u[2]}">${row(u[0],'Tap to open ›',u[1])}</div>`).join('')}</div>`:'<div class="card">Nothing overdue or due today.</div>')+
+`<div class="card dark">${safe()}</div>`+card('','Accounts','Money|Accounts',of('account').map(a=>row(a.data.name,a.data.owner,rm(bal(a)))).join('')||none)+
 card('peach','Bills','Money|Bills',list('bill',bills))+card('peach','Debts','Money|Debts',list('debt',debts)+row('Total owing','',rm(sum(debts,owed))))+
 card('blue','Today','Calendar|',list('event',events.filter(e=>e.data.date===t)))+card('yellow','Tasks','Tasks|',list('task',tasks))+
 card('','Income','Money|Income',list('income',of('income').filter(i=>!i.data.done).sort(by('date'))))+
@@ -89,7 +89,7 @@ card('blue','Coming up','Calendar|',list('event',events.filter(e=>e.data.date>t)
 if(tab==='Money'){const k={Activity:'tx',Accounts:'account',Debts:'debt',Bills:'bill',Income:'income'}[sub];let items=of(k),f='';
 if(k==='tx'){items=tx.filter(({data:d})=>(!flt.month||d.date.startsWith(flt.month))&&['person','account','category'].every(x=>!flt[x]||d[x]===flt[x]));
 f=`<input type="month" data-f="month" value="${flt.month||''}">`+pick('person','Everyone',P.map(p=>[p,p]))+pick('account','All accounts',of('account').map(a=>[a.id,a.data.name]))+pick('category','All categories',K.tx[6].o.map(c=>[c,c]))}
-return `<h1>Money</h1>${chips(['Activity','Accounts','Income','Debts','Bills'],sub,'sub')}${add(k)}${f}${list(k,items)}`}
+return `<h1>Money</h1>${chips(['Activity','Accounts','Income','Debts','Bills','Summary'],sub,'sub')}${add(k)}${f}${list(k,items)}`}
 if(tab==='Calendar')return `<h1>Calendar</h1>${add('event')}${list('event',of('event').sort(by('date')).filter(e=>e.data.date>=today()))}<h2>Bills due</h2>${list('bill',bills)}<h2>Paydays and income</h2>${list('income',of('income').filter(i=>!i.data.done).sort(by('date')))}<h2>Debt due</h2>${of('debt').filter(owed).map(d=>row(d.data.name,dmy(d.data.due),rm(d.data.min))).join('')}<h2>Past</h2>${list('event',of('event').filter(e=>e.data.date<today()).sort(by('date')).reverse())}`;
 if(tab==='Tasks')return `<h1>Tasks</h1>${add('task')}${list('task',of('task').sort((a,b)=>!!a.data.done-!!b.data.done))}`;
 const months=[...Array(6)].map((_,i)=>{const d=new Date(m+'-15');d.setMonth(d.getMonth()-i);return d.toISOString().slice(0,7)});
@@ -132,13 +132,68 @@ document.addEventListener('change',e=>{if(e.target.id==='rs'){const f=e.target.f
 const k=e.target.dataset.f;if(k){flt[k]=e.target.value;draw()}});
 let live;
 async function start(){const {data:{session}}=await db.auth.getSession();
-if(!session)return $('#app').innerHTML=`<h1>Our Home</h1><input id="em" type="email" placeholder="Email" autocomplete="email"><input id="pw" type="password" placeholder="Password" autocomplete="current-password">${btn('login','Log in','','p')} ${btn('signup','Create account')}`;
+if(!session)return $('#app').innerHTML=`<h1>Our Home</h1><input id="em" type="email" placeholder="Email" autocomplete="email"><input id="pw" type="password" placeholder="Password" autocomplete="current-password">${btn('login','Log in','','p')} ${btn('signup','Create account')} ${btn('forgot','Forgot password?')}<p>You stay logged in until you tap Sign out.</p>`;
 const {data:h,error}=await db.from('households').select();if(error)return $('#app').textContent='Setup problem: '+error.message;
 if(!h.length)return $('#app').innerHTML=`<h1>Join your home</h1>${btn('create','Create our household','','p')}<p>Or enter the invite code:</p><input id="cd">${btn('join','Join')}`;
 code=h[0].code;me=session.user.email.split('@')[0];await load();
 live||=db.channel('r').on('postgres_changes',{event:'*',schema:'public',table:'records'},load).subscribe();}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&code)load()});
+const inDays=n=>{const d=new Date(today());d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
+let wk=0,per='This month',from=today().slice(0,8)+'01',to=today(),undo=null,at=0;
+const SH={Off:0,Morning:['10:00','18:00'],Evening:['14:00','22:00'],Night:['23:00','07:00']};
+K.event.find(f=>f.k==='type').o=['Work','Babysitting','Gig / part-time','Appointment','Family','Reminder','Important date'];
+K.event.push(F('place','Place','text',0,1),F('pay','Pay for booking or gig (RM)','num',0,1));
+const monday=()=>inDays(-((new Date(today()).getUTCDay()+6)%7)+wk*7);
+const plus=(s,n)=>{const d=new Date(s);d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
+function clash(list){const min=t=>+t.slice(0,2)*60+ +t.slice(3);const span=e=>[min(e.data.time),min(e.data.end)+(e.data.end<e.data.time?1440:0)];
+const x=list.filter(e=>e.data.time&&e.data.end);return x.some((a,i)=>x.slice(i+1).some(b=>span(a)[0]<span(b)[1]&&span(b)[0]<span(a)[1]))}
+function week(){const s=monday();return `<h1>Our week</h1><div class="chips">${btn('wk','‹ Previous',-1)}${btn('wk','Next ›',1)}</div><div class="chips">${btn('shifts','Fill Haiydar’s shifts','','p')}${btn('book','+ Booking / gig')}${btn('add','+ Appointment','event')}${btn('nudge','Weekly reminder')}</div>`+
+[0,1,2,3,4,5,6].map(i=>{const d=plus(s,i),ev=of('event').filter(e=>e.data.date===d);return `<div class="card ${d===today()?'peach':''}"><b>${new Date(d).toLocaleDateString('en-MY',{weekday:'long',timeZone:'UTC'})} ${dmy(d)}</b>`+
+P.map(p=>{const mine=ev.filter(e=>[p,'Both'].includes(e.data.who));return `<p><b>${p}</b>${clash(mine)?' ⚠️ Overlap':''}<br>${mine.map(e=>`<span data-a="edit" data-v="${e.id}">${esc((e.data.time||'')+(e.data.end?'–'+e.data.end:'')+' '+e.data.title)} ›</span>`).join('<br>')||'Free'}</p>`}).join('')+'</div>'}).join('')}
+function summary(){const t=today(),r={'This week':[plus(t,-((new Date(t).getUTCDay()+6)%7)),t],'This month':[t.slice(0,8)+'01',t],'Last month':(()=>{const e=plus(t.slice(0,8)+'01',-1);return [e.slice(0,8)+'01',e]})(),'This year':[t.slice(0,4)+'-01-01',t],'Custom':[from,to],'All time':['0','9']}[per];
+const x=of('tx').map(a=>a.data).filter(d=>d.date>=r[0]&&d.date<=r[1]),tot=f=>rm(sum(x.filter(f),d=>d.amount)),ex=d=>d.type==='Expense';
+const unpaid=sum(of('bill').filter(b=>!b.data.done),b=>b.data.amount),cash=sum(of('account'),bal),mins=sum(of('debt'),d=>Math.min(owed(d),d.data.min));
+const card=(h,rows)=>`<div class="card"><b>${h}</b>${rows.map(a=>row(a[0],'',a[1])).join('')}</div>`;
+return `<h1>Money</h1>${chips(['Activity','Accounts','Income','Debts','Bills','Summary'],sub,'sub')}${chips(['This week','This month','Last month','This year','Custom','All time'],per,'per')}${per==='Custom'?`<input type="date" data-p="from" value="${from}"><input type="date" data-p="to" value="${to}">`:''}`+
+card('Earned',[['Total',tot(d=>d.type==='Income')],...P.map(p=>[p,tot(d=>d.type==='Income'&&d.person===p)]),['Expected, not received (all)',rm(sum(of('income').filter(i=>!i.data.done),i=>i.data.amount))]])+
+card('Spent',[['Total expenses',tot(ex)],...P.map(p=>['Paid by '+p,tot(d=>ex(d)&&d.person===p)]),['Shared',tot(d=>ex(d)&&d.shared!=='No')],['Personal',tot(d=>ex(d)&&d.shared==='No')],...[...new Set(x.filter(ex).map(d=>d.category))].map(c=>['• '+c,tot(d=>ex(d)&&d.category===c)]),['Debt repaid',tot(d=>d.type==='Debt payment')]])+
+card('Owed and available now',[['Unpaid bills',rm(unpaid)],['Debt outstanding',rm(sum(of('debt'),owed))],['Money in accounts',rm(cash)],['Reserved: bills and debt minimums',rm(unpaid+mins)],['Left after reserved',rm(cash-unpaid-mins)]])}
+const _view=view;view=()=>tab==='Calendar'?week():tab==='Money'&&sub==='Summary'?summary():_view();
+const recall=k=>{try{return localStorage.getItem(k)}catch{return null}},keep=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
+const _form=form;form=(kind,r,preset={},bill)=>{let pre=preset;if(!r){const who=P.find(n=>me.toLowerCase().includes(n.toLowerCase())),last=recall('pacc');
+const def={person:who,who:kind==='bill'?'Both':who,owner:who,account:of('account').some(a=>a.id===last)?last:of('account')[0]?.id,category:preset.type==='Income'?'Salary':recall('pcat')||'Food and groceries'};
+pre={...Object.fromEntries(Object.entries(def).filter(([k,v])=>v&&K[kind].some(f=>f.k===k))),...preset}}_form(kind,r,pre,bill);
+const f=$('#sheet form'),o=f.onsubmit;f.onsubmit=async e=>{const d=Object.fromEntries(new FormData(e.target));e.preventDefault();await o(e);if(!$('#sheet').hidden)return;if(d.account)keep('pacc',d.account);if(d.category)keep('pcat',d.category);
+if(kind==='event'&&!r&&+d.pay)await save(db.from('records').insert({kind:'income',data:{name:d.title,amount:d.pay,date:d.date,person:d.who==='Both'?(P.find(n=>me.toLowerCase().includes(n.toLowerCase()))||P[0]):d.who,account:of('account')[0]?.id,repeat:'Once',by:me}}))}};
+function toast(){let t=$('#toast');if(!t){document.body.insertAdjacentHTML('beforeend','<div id="toast" style="position:fixed;left:12px;right:12px;bottom:90px;z-index:3;background:#283027;color:#fff;border-radius:14px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center"></div>');t=$('#toast')}t.hidden=false;t.innerHTML='<b>Saved ✓</b>'+btn('undo','Undo');clearTimeout(t.x);t.x=setTimeout(()=>t.hidden=true,8000)}
+const _save=save;save=async q=>{if(Date.now()-at>1500)undo=R.slice();const ok=await _save(q);at=Date.now();if(ok)toast();return ok};
+async function undoLast(){if(!undo)return;const now=new Map(R.map(r=>[r.id,JSON.stringify(r.data)])),was=new Set(undo.map(r=>r.id));
+const back=undo.filter(r=>now.get(r.id)!==JSON.stringify(r.data)).map(({id,kind,data})=>({id,kind,data})),added=R.filter(r=>!was.has(r.id)).map(r=>r.id);undo=null;$('#toast').hidden=true;
+if(back.length){const {error}=await db.from('records').upsert(back);if(error)return alert('Could not undo: '+error.message)}
+if(added.length){const {error}=await db.from('records').delete().in('id',added);if(error)return alert('Could not undo: '+error.message)}
+await load()}
+function ics(title,date,time,alarms,rule){const s=(date+'T'+(time||'09:00')).replace(/[-:]/g,'')+'00';
+const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([['BEGIN:VCALENDAR','VERSION:2.0','PRODID:OurHome','BEGIN:VEVENT','UID:'+Date.now()+'@ourhome','DTSTAMP:'+s,'DTSTART:'+s,'DURATION:PT30M','SUMMARY:'+String(title).replace(/([\\;,])/g,'\\$1'),...(rule?['RRULE:'+rule]:[]),...alarms.flatMap(a=>['BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+title,'TRIGGER:'+a,'END:VALARM']),'END:VEVENT','END:VCALENDAR'].join('\r\n')],{type:'text/calendar'}));l.download='reminder.ics';l.click()}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const {a,v}=b.dataset,r=R.find(x=>x.id===v);
+if(a==='wk'){wk+=+v;draw()}if(a==='per'){per=v;draw()}if(a==='as'){me=v;draw()}if(a==='book')form('event',null,{type:'Gig / part-time'});
+if(a==='undo')undoLast();
+if(a==='rem'){const d=r.data;r.kind==='bill'?ics('Pay '+d.name,d.due,'',['-P3D','PT0S'],d.repeat==='Monthly'?'FREQ=MONTHLY':''):r.kind==='event'?ics(d.title,d.date,d.time,['-P1D','-PT2H']):ics(d.title,d.due,'',['PT0S'])}
+if(a==='nudge')ics('Add Haiydar’s shifts and check our week',plus(monday(),6),'20:00',['PT0S'],'FREQ=WEEKLY');
+if(a==='forgot'){const email=$('#em').value.trim();if(!email)return alert('Type your email first, then tap Forgot password.');
+const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});alert(error?error.message:'Check your email for a reset link.')}
+if(a==='newpw'){const {error}=await db.auth.updateUser({password:$('#np').value});if(error)return alert(error.message);$('#sheet').hidden=true;alert('Password changed.')}
+if(a==='shifts'){const s=monday();$('#sheet').hidden=false;$('#sheet').innerHTML=`<h1>Haiydar’s shifts</h1><p>Week of ${dmy(s)}. Check the times in each choice.</p>${[0,1,2,3,4,5,6].map(i=>`<label>${dmy(plus(s,i))}<select class="sh">${Object.entries(SH).map(([n,t])=>{const has=of('event').find(x=>x.data.shift===n&&x.data.date===plus(s,i));return `<option value="${n}" ${has?'selected':''}>${n}${t?' '+t.join('–'):''}</option>`}).join('')}</select></label>`).join('')}${btn('saveshifts','Save week','','p')} ${btn('close','Cancel')}`}
+if(a==='saveshifts'){const s=monday(),add=[],drop=[];b.disabled=true;
+document.querySelectorAll('.sh').forEach((el,i)=>{const d=plus(s,i),old=of('event').filter(x=>x.data.shift&&x.data.date===d&&x.data.who==='Haiydar'),same=old.find(x=>x.data.shift===el.value&&!({Morning:'07:00',Evening:'15:00'}[el.value]===x.data.time));
+drop.push(...old.filter(x=>x!==same).map(x=>x.id));if(SH[el.value]&&!same)add.push({kind:'event',data:{title:el.value+' shift',shift:el.value,date:d,time:SH[el.value][0],end:SH[el.value][1],type:'Work',who:'Haiydar',by:me}})});
+if(add.length&&!await save(db.from('records').insert(add))){b.disabled=false;return}
+if(drop.length&&!await save(db.from('records').delete().in('id',drop))){b.disabled=false;return}
+$('#sheet').hidden=true}});
+document.addEventListener('change',e=>{const k=e.target.dataset.p;if(!k||!e.target.value)return;if(k==='from')from=e.target.value;else to=e.target.value;draw()});
+
+function newPassword(){$('#sheet').hidden=false;$('#sheet').innerHTML=`<h1>New password</h1><input id="np" type="password" placeholder="New password" autocomplete="new-password">${btn('newpw','Save password','','p')}`}
 if(!window.supabase)$('#app').textContent='Could not load. Check your internet and refresh.';
 else if(SUPABASE_URL.startsWith('PASTE'))$('#app').textContent='Setup needed: add your Supabase URL and key (see SETUP.md).';
-else{db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);start()}
-</script></body></html>
+else{db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);db.auth.onAuthStateChange(e=>{if(e==='PASSWORD_RECOVERY')newPassword()});start()}
+</script>
+</body></html>
