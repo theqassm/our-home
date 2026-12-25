@@ -206,6 +206,71 @@ if(drop.length&&!await save(db.from('records').delete().in('id',drop))){b.disabl
 $('#sheet').hidden=true}});
 document.addEventListener('change',e=>{const k=e.target.dataset.p;if(!k||!e.target.value)return;if(k==='from')from=e.target.value;else to=e.target.value;draw()});
 
+/* v2: everything new is stored as kind 'note' with data.x, so no database change */
+const X=t=>R.filter(r=>r.data.x===t).map(r=>r), D=r=>r.data;
+const _list=list;list=(k,items=of(k))=>_list(k,k==='note'?items.filter(r=>!r.data.x):items);
+const clockNow=()=>new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Kuala_Lumpur',hour:'2-digit',minute:'2-digit'});
+const myName=()=>P.find(n=>me.toLowerCase().includes(n.toLowerCase()))||P[0];
+K.tx.push(F('time','Time','time',0,1));
+K.task.push(F('repeat','Repeats','sel',['Once','Daily','Weekly','Every 2 weeks','Monthly']));
+const CHORES=['Wash dishes','Cook','Sweep and mop','Laundry','Fold clothes','Take out rubbish','Clean bathroom','Change bedsheets','Buy groceries','Clean fridge','Service air-cond','Wash car'];
+const XF={period:['Period',[F('start','Start date','date'),F('end','End date (add when it ends)','date',0,1)]],
+day:['How was the day',[F('date','Date','date'),F('flow','Flow','sel',['None','Spotting','Light','Medium','Heavy','Very heavy']),F('mood','Mood','sel',['Happy','Calm','Tired','Sensitive','Irritable','Sad','Anxious']),F('cravings','Cravings','text',0,1),F('note','Cramps or other notes','text',0,1)]],
+love:['Intimate day',[F('date','Date','date'),F('note','Private note','text',0,1)]],
+plan:['Us time',[F('date','Date','date'),F('time','Time','time',0,1),F('note','Note to each other','text',0,1)]],
+memory:['Memory',[F('date','Date','date'),F('title','Title'),F('note','What happened','text',0,1),F('link','Photo link','url',0,1)]],
+msg:['Note to each other',[F('to','To','sel',W),F('type','Type','sel',['Love note','Reminder']),F('note','Message'),F('date','Show from','date')]],
+log:['Chore done',[F('title','Chore'),F('date','Done on','date'),F('time','Time','time'),F('who','Done by','sel',W)]]};
+function xform(x,r,pre={}){const [h,fs]=XF[x],d=r?.data||pre;$('#sheet').hidden=false;
+$('#sheet').innerHTML=`<h1>${h}</h1><form>${fs.map(f=>{const v=d[f.k]??(f.t==='date'&&!f.opt?today():'');return `<label>${f.l}${f.t==='sel'?`<select name="${f.k}">${f.o.map(o=>`<option ${o===v?'selected':''}>${o}</option>`).join('')}</select>`:`<input name="${f.k}" type="${f.t}" value="${esc(v)}" ${f.opt?'':'required'}>`}</label>`}).join('')}<button class="p">Save</button> <button type="button" data-a="close">Cancel</button> ${r?`<button type="button" data-a="del" data-v="${r.id}">Delete</button>`:''}</form>`;
+$('#sheet form').onsubmit=async e=>{e.preventDefault();const data={...d,...Object.fromEntries(new FormData(e.target)),x,by:me};if(x==='period'&&data.end&&data.end<data.start)return alert('End date is before the start date.');
+if(await save(r?db.from('records').update({data}).eq('id',r.id):db.from('records').insert({kind:'note',data})))$('#sheet').hidden=true}}
+/* pick from a list, or Others: type */
+function pickOwn(name,opts){const i=$('#sheet form')?.elements[name];if(!i)return;const s=document.createElement('select'),known=opts.includes(i.value);
+s.innerHTML=opts.map(o=>`<option>${o}</option>`).join('')+'<option value="">Others: type</option>';i.removeAttribute('list');
+if(i.value&&!known)s.value='';else{if(known)s.value=i.value;i.value=s.value;i.hidden=true}
+s.onchange=()=>{i.value=s.value;i.hidden=!!s.value;if(!s.value)i.focus()};i.before(s)}
+const form2=form;form=(kind,r,pre={},bill)=>{if(kind==='tx'&&!r)pre={time:clockNow(),...pre};if(kind==='bill'&&r){r={...r,data:{...r.data}};delete r.data.day}
+form2(kind,r,pre,bill);if(kind==='tx')pickOwn('category',K.tx[6].o.filter(o=>o!=='Other'));if(kind==='task')pickOwn('title',CHORES)};
+async function choreDone(r){const d=r.data;if(d.done)return save(db.from('records').update({data:{...d,done:false}}).eq('id',r.id));
+const x={...d};if(!d.repeat||d.repeat==='Once')x.done=true;else{const step={Daily:1,Weekly:7,'Every 2 weeks':14}[d.repeat],from=d.due||today();x.due=step?plus(from,step):next(from,1,x.day||=+from.slice(8));while(x.due<=today())x.due=step?plus(x.due,step):next(x.due,1,x.day)}
+if(await save(db.from('records').insert({kind:'note',data:{x:'log',title:d.title,date:today(),time:clockNow(),who:d.who==='Both'?'Both':myName()}})))await save(db.from('records').update({data:x}).eq('id',r.id))}
+const xrow=(r,a,b)=>row(a,b,btn('xedit','Edit',r.id));
+const xlist=(t,fa,fb,l=X(t))=>l.slice().sort((a,b)=>String(D(b).date).localeCompare(D(a).date)).map(r=>xrow(r,fa(D(r)),fb(D(r)))).join('')||none;
+const box=(h,b,c='')=>`<div class="card ${c}"><h2>${h}</h2>${b}</div>`;
+const history=p=>box('Bills paid',list('tx',of('tx').filter(t=>D(t).category==='Bills'&&(!p||D(t).person===p)).sort(by('date')).reverse()))+box('Chores done',xlist('log',d=>d.title,d=>`${dmy(d.date)} ${d.time}, ${d.who}`,X('log').filter(r=>!p||[p,'Both'].includes(D(r).who))));
+const msgs=()=>X('msg').filter(r=>[myName(),'Both'].includes(D(r).to)&&D(r).date<=today());
+function cycle(){const s=X('period').map(D).sort((a,b)=>a.start.localeCompare(b.start));if(!s.length)return;const gaps=s.slice(1).map((p,i)=>(Date.parse(p.start)-Date.parse(s[i].start))/864e5).filter(n=>n>=21&&n<=45).slice(-6);
+const len=gaps.length?Math.round(gaps.reduce((a,b)=>a+b)/gaps.length):28,last=s[s.length-1],nx=plus(last.start,len),ov=plus(nx,-14);return{s,len,last,nx,ov,f:plus(ov,-5),t:plus(ov,1)}}
+let us='Period',pm=today().slice(0,7),who_='Both',view_=+recall('hview')||0;
+function periodView(){const c=cycle(),first=pm+'-01',lead=(new Date(first).getUTCDay()+6)%7,n=new Date(Date.UTC(+pm.slice(0,4),+pm.slice(5),0)).getUTCDate(),t=today();
+const inP=d=>c?.s.some(p=>d>=p.start&&d<=(p.end||(plus(p.start,4)<t?plus(p.start,4):t)));
+const cells=[...Array(n)].map((_,i)=>{const d=pm+'-'+String(i+1).padStart(2,'0'),log=X('day').find(r=>D(r).date===d),love=X('love').some(r=>D(r).date===d);
+const bg=inP(d)?'#E8A0A8':c&&d>=c.nx&&d<plus(c.nx,5)?'#F1D9C5':c&&d>=c.f&&d<=c.t?'#D5E0E4':'#fff';
+return `<button style="background:${bg};color:#2C302E${d===t?';border:2px solid #283027':''}" data-a="xday" data-v="${d}">${i+1}<small>${love?'♥':''}${log?'•':''}&nbsp;</small></button>`}).join('');
+let info='<p>Log a start date to begin.</p>';if(c){const day=(Date.parse(t)-Date.parse(c.last.start))/864e5+1;const ph=inP(t)?'Menstrual':t>=c.nx?'Period expected':t<c.f?'Follicular':t<=c.t?'Fertile window':'Luteal';info=`<p><b>Day ${day}: ${ph}</b><br>Next period about ${dmy(c.nx)} (cycle ${c.len} days)<br>Fertile about ${dmy(c.f)} to ${dmy(c.t)}</p>`}
+return info+`<div class="slim">${btn('xpm','‹',-1)}<b>${pm.slice(5)}/${pm.slice(0,4)}</b>${btn('xpm','›',1)}</div><div class="cal">${['M','T','W','T','F','S','S'].map(x=>`<small>${x}</small>`).join('')}${'<i></i>'.repeat(lead)}${cells}</div><small>Red period, peach predicted, blue fertile, ♥ intimate, • day log. Tap a day. Estimates only, not for preventing pregnancy.</small><div class="chips">${btn('xnew','Log period start','period','p')}${c&&!c.last.end?btn('xend','Log end date'):''}${btn('xnew','Log flow and mood','day')}${btn('xnew','♥ Log intimate day','love')}</div>`+box('Periods',xlist('period',d=>dmy(d.start),d=>d.end?'to '+dmy(d.end):'no end date yet'))+box('Day logs',xlist('day',d=>`${dmy(d.date)}: ${d.flow} flow, ${d.mood}`,d=>[d.cravings,d.note].filter(Boolean).join('. ')))+box('Intimate days',xlist('love',d=>dmy(d.date),d=>d.note))}
+function usView(){const add=(t,l)=>btn('xnew',l,t,'p');return `<h1>Us</h1>${chips(['Period','Us time','Memories','Notes'],us,'xus')}`+(us==='Period'?periodView():us==='Us time'?add('plan','+ Plan our time')+xlist('plan',d=>`${dmy(d.date)} ${d.time}`,d=>d.note):us==='Memories'?add('memory','+ Add memory')+xlist('memory',d=>d.title,d=>`${dmy(d.date)} ${d.note}${d.link?' '+d.link:''}`):add('msg','+ Write a note')+xlist('msg',d=>d.note,d=>`${d.type} to ${d.to}, from ${d.by}`))}
+function personView(){const p=who_==='Both'?'':who_,mine=(k,f)=>of(k).filter(r=>!p||[p,'Both'].includes(D(r)[f]));
+return `<h1>${p?p+'’s page':'Both of us'}</h1>${chips(['Iman','Haiydar','Both'],who_,'xwho')}`+box('Money',list('account',mine('account','owner'))+row('Total','',rm(sum(mine('account','owner'),bal))))+box('Bills',list('bill',mine('bill','who').filter(b=>!D(b).done)))+box('Chores',list('task',mine('task','who').filter(b=>!D(b).done)))+box('Schedule',list('event',mine('event','who').filter(b=>D(b).date>=today()).sort(by('date'))))+history(p)}
+const SECS=['Total money','Notes for me','Bills','Chores','Today','Coming up','Debts','Safe to Spend','Spending','Us time','Period'];
+let views;try{views=JSON.parse(recall('hviews'))}catch{}views||=[['Total money','Notes for me','Bills','Chores','Today'],['Total money','Safe to Spend','Bills','Debts','Spending'],['Notes for me','Us time','Coming up','Today']];let editing=false;
+function homeView(){const t=today(),soon=plus(t,3),score=d=>!d?0:d<t?3:d===t?2:d<=soon?1:0,top=l=>Math.max(0,...l);
+const bills=of('bill').filter(b=>!D(b).done).sort(by('due')),tasks=of('task').filter(b=>!D(b).done).sort(by('due')),debts=of('debt').filter(owed),ev=of('event').sort(by('date')),c=cycle();
+const S={'Total money':[9,`<div class="big">${rm(sum(of('account'),bal))}</div>`+of('account').map(a=>row(D(a).name,D(a).owner,rm(bal(a)))).join('')],
+'Notes for me':[msgs().length?2.5:0,xlist('msg',d=>d.note,d=>`${d.type}, from ${d.by}`,msgs())],Bills:[top(bills.map(b=>score(D(b).due))),list('bill',bills)],Chores:[top(tasks.map(b=>score(D(b).due))),list('task',tasks)],
+Today:[ev.some(e=>D(e).date===t)?2:0,list('event',ev.filter(e=>D(e).date===t))],'Coming up':[0,list('event',ev.filter(e=>D(e).date>t).slice(0,5))],Debts:[top(debts.map(d=>score(D(d).due))),list('debt',debts)],'Safe to Spend':[0,safe()],
+Spending:[0,row('Spent this month','',rm(month(t.slice(0,7),'Expense')))+row('Shared costs',owes())],'Us time':[top(X('plan').map(r=>D(r).date>=t?score(D(r).date):0)),xlist('plan',d=>`${dmy(d.date)} ${d.time}`,d=>d.note,X('plan').filter(r=>D(r).date>=t))],Period:[c?score(c.nx):0,c?row('Next period about',dmy(c.nx)):none]};
+const q=(k,l,v='')=>btn('quick',l,k+'|'+v);
+return `<h1>Our Home</h1><div class="chips">${['Iman','Haiydar','Both'].map(p=>btn('xwho',p==='Both'?'Both':p+'’s page',p)).join('')}</div><div class="add">${q('tx','+ Expense','Expense')}${q('tx','+ Income','Income')}${q('bill','+ Bill')}${q('task','+ Chore')}${q('event','+ Event')}${btn('xnew','+ Love note','msg')}</div><div class="chips" style="margin-top:10px">${['View 1','View 2','View 3'].map((n,i)=>btn('xview',n,i,i===view_?'on':'')).join('')}${btn('xcust',editing?'Finish':'Choose')}</div>${editing?box('Show in this view',`<div class="chips">${SECS.map(s=>btn('xsec',(views[view_].includes(s)?'✓ ':'')+s,s,views[view_].includes(s)?'on':'')).join('')}</div>`):''}`+
+views[view_].slice().sort((a,b)=>(a==='Total money'?-1:b==='Total money'?1:S[b][0]-S[a][0])).map(s=>box(s,S[s][1],s==='Total money'?'':S[s][0]>=2?'peach':S[s][0]?'yellow':'')).join('')}
+const view2=view;view=()=>tab==='Home'?homeView():tab==='Us'?usView():tab==='Page'?personView():tab==='More'?view2()+history(''):view2();
+draw=function(){$('#app').innerHTML=view();$('#nav').hidden=false;$('#nav').innerHTML=['Home','Money','Calendar','Tasks','Us','More'].map(t=>btn('tab',t==='Tasks'?'Chores':t,t,t===tab?'on':'')).join('')};
+window.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const{a,v}=b.dataset,r=R.find(x=>x.id===v);if(a!=='done'&&a[0]!=='x')return;e.stopPropagation();
+if(a==='done')return choreDone(r);if(a==='xnew')return xform(v);if(a==='xedit')return xform(D(r).x,r);if(a==='xend'){const p=X('period').sort((a,b)=>D(b).start.localeCompare(D(a).start))[0];return xform('period',p,{})}
+if(a==='xday'){const old=X('day').find(x=>D(x).date===v);return xform('day',old,{date:v})}
+if(a==='xus')us=v;if(a==='xwho'){who_=v;tab='Page';scrollTo(0,0)}if(a==='xpm'){const d=new Date(pm+'-15');d.setUTCMonth(d.getUTCMonth()+ +v);pm=d.toISOString().slice(0,7)}
+if(a==='xview'){view_=+v;keep('hview',v)}if(a==='xcust')editing=!editing;if(a==='xsec'){const l=views[view_];views[view_]=l.includes(v)?l.filter(s=>s!==v):[...l,v];keep('hviews',JSON.stringify(views))}draw()},true);
 function newPassword(){$('#sheet').hidden=false;$('#sheet').innerHTML=`<h1>New password</h1><input id="np" type="password" placeholder="New password" autocomplete="new-password">${btn('newpw','Save password','','p')}`}
 if(!window.supabase)$('#app').textContent='Could not load. Check your internet and refresh.';
 else if(SUPABASE_URL.startsWith('PASTE'))$('#app').textContent='Setup needed: add your Supabase URL and key (see SETUP.md).';
