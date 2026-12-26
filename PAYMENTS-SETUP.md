@@ -1,47 +1,36 @@
-# Curlec billing setup for Our Home
+# Our Home — Payment setup (PayPal first)
 
-Billing code is deployed, but live checkout is deliberately inactive until the merchant account and secrets are configured.
+PayPal is the selected first payment provider. Checkout is intentionally disabled in the app until the PayPal integration, merchant account and test flows are complete.
 
-## Create a Curlec merchant account
+## What exists today
+- Subscription and trial records in Supabase.
+- Server-side feature entitlement checks.
+- A private owner billing dashboard.
+- Curlec subscription Edge Functions from an earlier prototype. They remain deployed but are not used by the customer-facing subscription page.
+- PayPal integration, merchant credentials and webhooks are not yet configured.
 
-1. Register at https://curlec.com/ and complete merchant onboarding.
-2. Start in **Test mode** and generate a test Key ID and Key Secret.
-3. Confirm that Subscriptions and MYR settlement are enabled for your merchant account. Curlec's Malaysia documentation lists recurring credit/debit cards, Touch 'n Go eWallet and Direct Debit; FPX is for one-time payments, not recurring billing.
+## PayPal setup — when the brand, prices and plan inclusions are approved
 
-## Add Edge Function secrets in Supabase
+1. Create and verify a PayPal Business account that can receive recurring subscription payments in the intended markets.
+2. Create a PayPal Developer app in Sandbox and obtain the REST Client ID and Secret.
+3. Configure the product and billing plans using the final approved plan names, currencies, amounts and billing intervals.
+4. Create a PayPal webhook for subscription lifecycle and payment events; copy its webhook ID.
+5. Add credentials only in the Supabase Dashboard under Edge Functions → Secrets. The planned secret names are:
+   - `PAYPAL_CLIENT_ID`
+   - `PAYPAL_CLIENT_SECRET`
+   - `PAYPAL_WEBHOOK_ID`
+   - `PAYPAL_ENVIRONMENT` (sandbox until tests pass)
+6. Implement and test subscription creation, approval return handling, cancellation, webhook signature verification, idempotency and subscription entitlement updates.
+7. Test trial start, first charge, renewal, payment failure, recovery, cancellation, refund and duplicate webhook delivery in Sandbox.
+8. Only after all tests pass and the user approves launch prices should Live credentials be added.
 
-In the Supabase Dashboard for project `nquvhvcxyymckwhjygvc`, open **Edge Functions → Secrets** and add:
+Never put credentials in GitHub, browser code, screenshots or chat messages.
 
-- `CURLEC_KEY_ID` — Curlec test or live Key ID.
-- `CURLEC_KEY_SECRET` — matching Key Secret.
-- `CURLEC_WEBHOOK_SECRET` — the signing secret you create when configuring the webhook.
+## Currency and pricing
+The app is intended for a global audience. Final plan prices and supported currencies have not been approved. The subscription page therefore shows plan names as coming soon and does not display or collect a payment. The final customer price must be shown in the selected currency before checkout.
 
-Never put these values in GitHub, the browser, or a chat message. Use test keys first. Replace them with live keys only after a complete test purchase and cancellation have succeeded.
+## Curlec later (optional)
+Curlec may be added later as a Malaysia-specific option. The deployed prototype uses the Curlec/Razorpay Subscriptions API and Checkout.js, but its merchant credentials are not configured and it must not be presented as a live payment method.
 
-## Configure the Curlec webhook
-
-Webhook URL:
-
-`https://nquvhvcxyymckwhjygvc.supabase.co/functions/v1/curlec-webhook`
-
-Subscribe to these events:
-
-- `subscription.authenticated`
-- `subscription.activated`
-- `subscription.charged`
-- `subscription.pending`
-- `subscription.halted`
-- `subscription.cancelled`
-- `subscription.paused`
-- `subscription.resumed`
-- `subscription.completed`\n- `payment.failed`
-
-Copy the webhook signing secret into the Supabase secret named `CURLEC_WEBHOOK_SECRET`.
-
-## Published fee information to consider\n\nCurlec's Basic plan currently lists RM0 setup and no monthly or annual platform fee. Published Malaysia rates include 2.40% for domestic credit/debit cards and 1.50% for eWallets; recurring subscriptions use the standard transaction rate per collection, with Direct Debit pricing available by quote. Taxes may apply and your approved merchant agreement takes precedence. Verify current rates with Curlec before launch.\n\nOur current integration uses the Curlec/Razorpay Subscriptions API and Checkout.js. It supports weekly, monthly and yearly recurring plans. Lifetime access is not a recurring subscription and is not enabled.\n\n## Trial behaviour
-
-The app starts a 14-day trial when a new workspace is created. If a customer authorises a subscription during the trial, Curlec is asked to start recurring billing at the trial end. Curlec may make a small card authorisation transaction, which its documentation says is refunded for a future-start subscription. The exact amount and supported payment methods depend on Curlec's merchant configuration.
-
-## Current limitation
-
-This integration is not ready to collect live money yet. The merchant account, test keys, webhook, customer cancellation flow, plan prices and tax/invoice obligations must be tested and approved before public paid subscriptions are enabled.
+## Trial behaviour
+New workspaces currently receive a 14-day trial record. The final PayPal integration must be tested to ensure a customer is not charged before the disclosed trial end date and can cancel before recurring billing starts.
