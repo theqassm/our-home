@@ -1,0 +1,12 @@
+create index if not exists work_bookings_owner_id_idx on public.work_bookings(owner_id);
+create index if not exists work_bookings_created_by_idx on public.work_bookings(created_by);
+create index if not exists couple_time_created_by_idx on public.couple_time(created_by);
+create index if not exists appreciation_notes_household_id_idx on public.appreciation_notes(household_id);
+create index if not exists appreciation_notes_author_id_idx on public.appreciation_notes(author_id);
+create index if not exists appreciation_notes_recipient_id_idx on public.appreciation_notes(recipient_id);
+create index if not exists shopping_items_assigned_to_idx on public.shopping_items(assigned_to);
+create index if not exists shopping_items_added_by_idx on public.shopping_items(added_by);
+create index if not exists date_plans_created_by_idx on public.date_plans(created_by);
+create index if not exists household_documents_created_by_idx on public.household_documents(created_by);
+create index if not exists weekly_plans_assigned_to_idx on public.weekly_plans(assigned_to);
+create index if not exists weekly_plans_created_by_idx on public.weekly_plans(created_by);
