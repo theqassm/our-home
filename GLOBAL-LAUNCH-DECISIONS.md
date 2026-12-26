@@ -7,7 +7,7 @@ Approved product direction (2026-12-27)
 - Homepage: priority order (urgent/overdue, today, money, partner/love notes, included extras). Life Journey and milestones belong on their own page, not the homepage.
 - Extras: keep extras accessible from the homepage; included features are available, while unavailable features appear as locked upgrade cards. Enforce entitlements in the database/RLS and server functions, not only by hiding UI.
 - Languages at initial localisation: English, Malay, Arabic, and Chinese. Add a language selector and use proper RTL layout for Arabic. Translation must cover app UI, landing page, validation, and notification text.
-- Currency: suggest a default from locale/country, allow manual selection, store original transaction currency and amount, and only convert summaries using a timestamped exchange rate. Never overwrite original amounts.
+- Currency: suggest a default from the device time zone first, then browser locale region, allow manual selection, store original transaction currency and amount, and only convert summaries using a dated reference exchange rate. The Money page currently uses Frankfurter reference rates with a 12-hour local cache and shows the rate date; if rates are unavailable, it falls back to original-currency totals. Never overwrite original amounts.
 - Payments: PayPal first for international subscriptions; Curlec may be added later. Do not enable paid checkout until merchant onboarding, currency/plan configuration, webhooks, refunds/cancellation handling, and end-to-end sandbox/live tests are complete.
 - Prices: proposed prices are not approved for publication. Keep paid pricing as “coming soon” until the owner completes price and plan review.
 - Signup: password character count, confirm-password field, show/hide, mismatch validation, and allow user-controlled copy/paste. Never display or retain plaintext passwords after submission.
@@ -15,12 +15,12 @@ Approved product direction (2026-12-27)
 - Landing page: clear “Create your home” and “Have an account? Log in now” paths; international positioning and truthful early-access/payment status.
 
 ## Launch-critical implementation work
-1. Build notification centre with read/unread state, unread count, event filtering, and real-time updates scoped to the active household. Add browser push only after service worker, push subscription storage, secure server sender, permission UX, and device testing are in place.
-2. Reorder homepage by priority; remove Life Journey counters/milestones from the homepage; create a dedicated Journey destination. Show love notes on the recipient's homepage with unread state.
-3. Add entitlement-aware Extras on the homepage. Locked cards must explain the upgrade; server-side/RLS entitlement checks must prevent direct writes to unavailable features.
-4. Add password confirmation and character count to signup.
-5. Audit and complete editing flows for transactions, accounts, bills and categories; add consistent category/type visual tokens.
-6. Implement locale selection and translation dictionaries for English, Malay, Arabic and Chinese; test Arabic RTL. Implement locale-aware currency display and transaction currency storage without destructive conversion.
+1. Implemented: notification centre with read/unread state, unread count, notification history, event filtering and live in-app updates scoped to the active household. Remaining: optional browser/device push requires a service worker, push subscription storage, secure server sender, permission UX and device testing. Do not represent in-app realtime as device push.
+2. Implemented: homepage priority panel, separate Life Journey destination, and recipient homepage love notes with persistent unread/read state.
+3. Implemented: entitlement-aware Home Extras on the homepage, locked cards identify the required plan, and server-side/RLS checks enforce Family and Cycle feature writes.
+4. Implemented: signup confirmation, live character count, show/hide controls and mismatch validation. Password recovery has a dedicated live-app reset screen; end-to-end email verification remains blocked by the built-in SMTP limit until custom SMTP is configured.
+5. Implemented: edit flows for transactions, accounts, bills and category names; money-in/out labels and distinct visual tokens are present. Full device/runtime QA remains.
+6. Implemented in the current build: English, Malay, Arabic and Chinese selection; RTL direction for Arabic; translated landing/auth screens, navigation, modal fields/placeholders, common buttons, notifications and key homepage/help copy. Remaining: full translation review, transactional email templates and device QA. Currency formatting and original-currency storage are active; dated monthly reference conversion is implemented.
 7. Replace Curlec-first billing with PayPal subscription integration. Keep all PayPal secrets server-side; verify webhook signatures and idempotency; map provider state to subscription entitlements. Do not simulate a paid state from a client redirect.
 8. Complete privacy policy, terms, data deletion/export workflows, support/contact, time zones, accessibility, and full QA on iPhone Safari/PWA and desktop browsers.
 
