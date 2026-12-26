@@ -22,7 +22,7 @@
 - [ ] Add SPF and DKIM records; publish DMARC after sender alignment is verified.
 - [ ] Keep per-user cooldowns and conservative hourly limits; do not disable email confirmation or remove abuse protection.
 - [ ] Re-test signup confirmation and password recovery using the verified sender.
-- [ ] Enable leaked-password protection in Supabase Auth.
+- [ ] Upgrade the Supabase project from Free to Pro (requires explicit billing approval) to enable leaked-password protection in Auth; then configure it and verify password strength settings.
 - [ ] Complete self-service account deletion and the shared-workspace data handover process.
 
 ### Plans and payments
