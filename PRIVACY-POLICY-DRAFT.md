@@ -20,7 +20,7 @@ Depending on the features you choose to use, Our Home may process:
 - **Account information:** name, email address, authentication identifiers and account-security events. Authentication credentials are managed by Supabase; Our Home does not store a readable copy of your password.
 - **Profile preferences:** selected interface language, household currency, date format, home layout and other settings.
 - **Workspace information:** workspace name and type, adult membership, invitations, invitation status and workspace preferences.
-- **Household organisation records:** chores, completion times, work shifts, schedules, calendar events, milestones, reminders, shopping items, date plans, bookings, appreciation notes and documents metadata.
+- **Household organisation records:** chores, completion times, work shifts, schedules, calendar events, milestones, reminders, shopping items, date plans, bookings, appreciation notes, per-user read status for appreciation notes and document metadata.
 - **Financial records:** accounts, transactions, categories, bills, debts, budgets, savings goals and contributions. Amounts and currencies are those entered or selected by the user; the app does not automatically convert foreign currencies.
 - **Child information:** child names, birthdays, notes and child-related expenses entered by an authorised adult. Children do not receive separate login accounts through this feature.
 - **Private wellbeing information:** period dates, flow, symptoms, mood and notes that a user chooses to enter in the private cycle tracker.
@@ -46,6 +46,7 @@ We do not sell personal information. We do not use menstrual or wellbeing inform
 
 - Personal records are private to the account owner unless the feature clearly identifies them as shared.
 - Menstrual-cycle entries are private to the account owner and are not automatically visible to a partner.
+- Little Things notes addressed to one person are visible to the author and intended recipient; notes shared with everyone in a workspace are visible to its adult members. Each reader's read status is private to that reader.
 - Child profiles and child-related expenses are visible to authorised adult members of the relevant workspace.
 - Shared workspace records can be seen by adult members who have access to that workspace.
 - Some financial records can be marked personal or shared. Review the scope shown when creating a record.
