@@ -39,7 +39,7 @@ Deno.serve(async(req)=>{
    if(saveError){const {data:raced}=await admin.from("billing_plans").select("*").eq("plan",plan).eq("billing_interval",interval).maybeSingle();if(!raced)return reply({error:"Could not save the billing plan. Please retry."},500);billingPlan=raced;}else billingPlan=savedPlan;
   }
   const trialEndMs=sub.trial_ends_at?Date.parse(sub.trial_ends_at):0,hasTrialTime=trialEndMs>Date.now()+60000;
-  const totalCount=interval==="weekly"?5200:interval==="monthly"?1200:100;
+  const totalCount=interval==="weekly"?1560:interval==="monthly"?360:30;
   const requestBody={plan_id:billingPlan.provider_plan_id,total_count:totalCount,quantity:1,customer_notify:true,notes:{product:"Our Home",household_id:householdId,user_id:user.id,plan:plan,billing_interval:interval}};
   if(hasTrialTime)requestBody.start_at=Math.floor(trialEndMs/1000);
   const response=await fetch("https://api.razorpay.com/v1/subscriptions",{method:"POST",headers:{"Authorization":apiAuth(keyId,keySecret),"Content-Type":"application/json"},body:JSON.stringify(requestBody)});
