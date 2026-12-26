@@ -473,7 +473,7 @@ async function cyclePage(){
  if(viewProfileId!=='all'&&viewProfileId!==me.id){$('#app').innerHTML=head('Period & cycle tracker','This personal health space is private to your account.')+'<div class="card"><p>Your period and cycle entries are not shared with your partner. Switch to your own profile to view them.</p></div>';return;}
  const [rows,subRows]=await Promise.all([
   get('menstrual_logs','*',{order:'period_start',ascending:false,limit:36,eq:{owner_id:me.id}}),
-  get('subscriptions','*')
+  get('subscriptions','*',{eq:{household_id:me.house}})
  ]);
  const cycleAccess=!!(subRows.some(s=>s.is_comped||((s.status==='active'||(s.status==='trialing'&&s.trial_ends_at&&Date.parse(s.trial_ends_at)>Date.now()))&&['premium','couple','family'].includes(s.plan))));
  const ordered=rows.slice().sort((a,b)=>a.period_start.localeCompare(b.period_start));
