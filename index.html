@@ -211,22 +211,18 @@ const fxRate=async(from,to)=>{
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
  try{const response=await fetch('https://api.frankfurter.dev/v2/rate/'+encodeURIComponent(from.toLowerCase())+'/'+encodeURIComponent(to.toLowerCase()),{signal:controller.signal});if(!response.ok)throw new Error('Rate unavailable for '+from+' to '+to);const data=await response.json();if(!Number.isFinite(Number(data.rate))||!data.date)throw new Error('Invalid exchange-rate response');const entry={rate:Number(data.rate),date:data.date,fetchedAt:Date.now()};try{localStorage.setItem(key,JSON.stringify(entry))}catch(e){}return entry}finally{clearTimeout(timer)}
 };
-const convertRowsToCurrency=async(rows,target)=>{
- const totals={};for(const row of rows||[]){const from=(row.currency||me?.currency||'USD').toUpperCase();totals[from]=(totals[from]||0)+Number(row.amount||0)}
- let total=0;const dates=[];
- for(const [from,amount] of Object.entries(totals)){const fx=await fxRate(from,target);total+=amount*fx.rate;if(fx.date)dates.push(fx.date)}
- return {total,dates:[...new Set(dates)].sort()}
-};
 const convertedMoneySummary=async(rows,target)=>{
  try{
-  const [income,expenses,savings]=await Promise.all([
-   convertRowsToCurrency(rows.filter(x=>x.type==='income'),target),
-   convertRowsToCurrency(rows.filter(x=>x.type==='expense'),target),
-   convertRowsToCurrency(rows.filter(x=>x.type==='savings'),target)
-  ]);
-  const dates=[...new Set([...income.dates,...expenses.dates,...savings.dates])].sort();
+  const buckets={income:{},expense:{},savings:{}};
+  for(const row of rows||[]){const type=row.type;if(!buckets[type])continue;const from=(row.currency||me?.currency||'USD').toUpperCase();buckets[type][from]=(buckets[type][from]||0)+Number(row.amount||0)}
+  const currencies=[...new Set(Object.values(buckets).flatMap(x=>Object.keys(x)))];
+  const pairs=await Promise.all(currencies.map(async from=>[from,await fxRate(from,target)]));
+  const rates=Object.fromEntries(pairs);
+  const total=type=>Object.entries(buckets[type]).reduce((sum,[currency,amount])=>sum+amount*rates[currency].rate,0);
+  const income=total('income'),expenses=total('expense'),savings=total('savings');
+  const dates=[...new Set(pairs.map(([,fx])=>fx.date).filter(Boolean))].sort();
   const note=dates.length?t('Reference rates dated')+' '+dates.join(', '):t('All amounts already use your household currency.');
-  return '<div class="card fx-summary"><div class="section-head"><div><h3>'+t('Household-currency overview')+'</h3><p class="hint">'+esc(note)+'</p></div><span class="pill blue">'+esc(target)+'</span></div><div class="stats"><div class="stat"><small>'+t('Converted income')+'</small><b class="positive">'+money(income.total,target)+'</b></div><div class="stat"><small>'+t('Converted expenses')+'</small><b class="negative">'+money(expenses.total,target)+'</b></div><div class="stat"><small>'+t('Converted balance')+'</small><b>'+money(income.total-expenses.total-savings.total,target)+'</b></div></div><p class="hint">'+t('Indicative reference rates via Frankfurter. Original transaction amounts and currencies are never changed.')+'</p></div>';
+  return '<div class="card fx-summary"><div class="section-head"><div><h3>'+t('Household-currency overview')+'</h3><p class="hint">'+esc(note)+'</p></div><span class="pill blue">'+esc(target)+'</span></div><div class="stats"><div class="stat"><small>'+t('Converted income')+'</small><b class="positive">'+money(income,target)+'</b></div><div class="stat"><small>'+t('Converted expenses')+'</small><b class="negative">'+money(expenses,target)+'</b></div><div class="stat"><small>'+t('Converted balance')+'</small><b>'+money(income-expenses-savings,target)+'</b></div></div><p class="hint">'+t('Indicative reference rates via Frankfurter. Original transaction amounts and currencies are never changed.')+'</p></div>';
  }catch(error){console.warn('Currency conversion unavailable',error);return '<div class="card fx-summary"><h3>'+t('Household-currency overview')+'</h3><p class="hint">'+t('Conversion is temporarily unavailable. Original amounts are still shown by currency above.')+'</p></div>'}
 };
 const dateText=s=>s?new Date(s+'T12:00:00').toLocaleDateString(languageLocale[me?.language||suggestedLanguage()]||navigator.language||'en-US',{day:'numeric',month:'short',year:'numeric'}):'—';
