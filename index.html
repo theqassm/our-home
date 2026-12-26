@@ -39,7 +39,26 @@ h1{letter-spacing:-.8px;font-size:29px}
 nav{background:#FFFEFCF2;backdrop-filter:blur(12px)}
 nav button.active{background:#E8EEDC;color:#33432D}
 @media(min-width:650px){main{padding:24px}.stats{grid-template-columns:repeat(4,minmax(0,1fr))}#modal{align-items:center}.card{padding:17px}}
-\n/* Profile-aware colour accents and tactile mobile controls */\n.view-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 13px;padding:4px;background:#F1EBDD;border:1px solid #E8E1D2}\n.view-tabs button{min-width:0;font-size:12px;font-weight:700;white-space:nowrap}\n.view-tabs button.iman{color:#A65B7D}\n.view-tabs button.haiydar{color:#527B98}\n.view-tabs button.iman.active{background:#F7E3EF;color:#85435F;box-shadow:0 2px 7px #85435F16}\n.view-tabs button.haiydar.active{background:#DFEEF8;color:#365E78;box-shadow:0 2px 7px #365E7816}\n.view-tabs button[data-view=all].active{background:#E8EEDC;color:#33432D}\n.profile-pill{margin-top:17px;padding:6px 11px}\n.profile-pill.home{background:#E8EEDC;color:#405C30}\n.profile-pill.iman{background:#F7E3EF;color:#85435F}\n.profile-pill.haiydar{background:#DFEEF8;color:#365E78}\nbutton{transition:background-color .16s ease,border-color .16s ease,transform .12s ease,box-shadow .16s ease}\nbutton:active:not(:disabled){transform:scale(.98)}\nbutton:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #9DB48B;outline-offset:2px}\ninput:focus,select:focus,textarea:focus{border-color:#82966F;box-shadow:0 0 0 3px #82966F20}\n.card h2{color:var(--ink)}\n@media(max-width:390px){.view-tabs button{font-size:11px;padding-left:4px;padding-right:4px}.top{gap:7px}.top .profile-pill{font-size:10px}}\n</style>
+
+/* Profile-aware colour accents and tactile mobile controls */
+.view-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 13px;padding:4px;background:#F1EBDD;border:1px solid #E8E1D2}
+.view-tabs button{min-width:0;font-size:12px;font-weight:700;white-space:nowrap}
+.view-tabs button.iman{color:#A65B7D}
+.view-tabs button.haiydar{color:#527B98}
+.view-tabs button.iman.active{background:#F7E3EF;color:#85435F;box-shadow:0 2px 7px #85435F16}
+.view-tabs button.haiydar.active{background:#DFEEF8;color:#365E78;box-shadow:0 2px 7px #365E7816}
+.view-tabs button[data-view=all].active{background:#E8EEDC;color:#33432D}
+.profile-pill{margin-top:17px;padding:6px 11px}
+.profile-pill.home{background:#E8EEDC;color:#405C30}
+.profile-pill.iman{background:#F7E3EF;color:#85435F}
+.profile-pill.haiydar{background:#DFEEF8;color:#365E78}
+button{transition:background-color .16s ease,border-color .16s ease,transform .12s ease,box-shadow .16s ease}
+button:active:not(:disabled){transform:scale(.98)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #9DB48B;outline-offset:2px}
+input:focus,select:focus,textarea:focus{border-color:#82966F;box-shadow:0 0 0 3px #82966F20}
+.card h2{color:var(--ink)}
+@media(max-width:390px){.view-tabs button{font-size:11px;padding-left:4px;padding-right:4px}.top{gap:7px}.top .profile-pill{font-size:10px}}
+</style>
 </head>
 <body>
 <main id="app"><div class="card">Loading Our Home…</div></main>
