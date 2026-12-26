@@ -21,7 +21,7 @@ create or replace function public.guard_record() returns trigger
 language plpgsql security definer set search_path='' as $$
 declare j jsonb; p_owner uuid; k text; linking boolean;
 begin
-  linking := current_setting('our_home.allow_household_link', true) = 'on';
+  linking := coalesce(current_setting('our_home.allow_household_link', true),'') = 'on';
   if tg_op='UPDATE' then
     if (new.household_id<>old.household_id and not linking) or new.id<>old.id then
       raise exception 'id and household cannot change';
