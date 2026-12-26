@@ -25,7 +25,7 @@ Deno.serve(async(req)=>{
   if(subError||!sub)return reply({error:"Subscription record not found for this workspace."},404);
   if(sub.is_comped)return reply({error:"This workspace already has complimentary founder access."},409);
   if(sub.provider_subscription_id&&["trialing","pending","active","past_due","paused"].includes(sub.status)){
-   if(sub.provider_status==="created")return reply({key_id:keyId,subscription_id:sub.provider_subscription_id,plan:sub.plan,billing_interval:sub.billing_interval,amount_sen:prices[sub.plan]?.[sub.billing_interval]||prices[plan][interval],currency:"MYR",trial_ends_at:sub.trial_ends_at||null});
+   if(sub.provider_status==="created"){if(sub.plan!==plan||sub.billing_interval!==interval)return reply({error:"Finish or cancel your existing checkout before changing plans."},409);return reply({key_id:keyId,subscription_id:sub.provider_subscription_id,plan:sub.plan,billing_interval:sub.billing_interval,amount_sen:prices[sub.plan]?.[sub.billing_interval]||prices[plan][interval],currency:"MYR",trial_ends_at:sub.trial_ends_at||null});}
    if(sub.provider_status==="authenticated")return reply({error:"Your payment method is already authorised. Billing will begin on the scheduled date."},409);
    return reply({error:"A subscription is already linked to this workspace. Manage or cancel it before starting another."},409);
   }
