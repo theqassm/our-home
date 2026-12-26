@@ -349,11 +349,15 @@ async function subscriptionPage(){
  const currentPrice=sub?billingPrices[sub.plan]?.[sub.billing_interval]:null;
  const planOptions=[['premium','Premium'],['couple','Couple'],['family','Family']];
  const intervalOptions=[['weekly','Weekly'],['monthly','Monthly'],['yearly','Yearly']];
- const rowsHtml='<div class="card"><span class="pill '+(sub?.is_comped?'green':'pink')+'">'+esc(currentLabel)+'</span><h2 style="margin-top:10px">'+esc(sub?.is_comped?'Our Home founder access':(sub?.plan||'Free').replace('_',' '))+'</h2><p class="hint">'+(trialActive?'Your current early-access trial ends on '+dateText(sub.trial_ends_at)+'.':sub?.is_comped?'This workspace is complimentary and will not be charged.':sub?.provider_subscription_id?'Billing interval: '+esc(sub.billing_interval||''):'No paid subscription is linked to this workspace yet.')+'</p>'+(sub?.cancel_at_period_end?'<p class="hint">Cancellation is scheduled at the end of the current billing period.</p>':'')+(currentPrice?' <p><strong>Current price: '+money(currentPrice, 'MYR')+' / '+esc(sub.billing_interval)+'</strong></p>':'')+'</div>';
+ const canStart=!sub?.is_comped&&(!sub?.provider_subscription_id||sub?.provider_status==='created'||['canceled','expired','free'].includes(sub?.status));
+ const waitingForTrial=!!(sub?.provider_status==='authenticated'&&trialActive);
+ const rowsHtml='<div class="card"><span class="pill '+(sub?.is_comped?'green':'pink')+'">'+esc(currentLabel)+'</span><h2 style="margin-top:10px">'+esc(sub?.is_comped?'Our Home founder access':(sub?.plan||'Free').replace('_',' '))+'</h2><p class="hint">'+(trialActive?'Your current early-access trial ends on '+dateText(sub.trial_ends_at)+'.':sub?.is_comped?'This workspace is complimentary and will not be charged.':sub?.provider_subscription_id?'Billing interval: '+esc(sub.billing_interval||''):'No paid subscription is linked to this workspace yet.')+'</p>'+(waitingForTrial?'<p class="hint">Your payment method is authorised. Recurring billing is scheduled to begin after your trial ends.</p>':'')+(sub?.cancel_at_period_end?'<p class="hint">Cancellation is scheduled at the end of the current billing period.</p>':'')+(currentPrice?' <p><strong>Current price: '+money(currentPrice,'MYR')+' / '+esc(sub.billing_interval)+'</strong></p>':'')+'</div>';
  $('#app').innerHTML=head('Plan & billing','Manage your workspace plan and recurring payments.')+rowsHtml+
   (sub?.is_comped?'<div class="card"><h3>You have founder access</h3><p class="hint">Your original Our Home workspace has complimentary access while you build and test the product.</p></div>':
-   '<div class="card"><h2>Choose a plan</h2><label>Plan<select id="billingPlan">'+planOptions.map(p=>'<option value="'+p[0]+'" '+(p[0]===defaultPlan?'selected':'')+'>'+p[1]+'</option>').join('')+'</select></label><label>Billing frequency<select id="billingInterval">'+intervalOptions.map(p=>'<option value="'+p[0]+'" '+(p[0]==='monthly'?'selected':'')+'>'+p[1]+'</option>').join('')+'</select></label><p class="hint" id="billingPrice"></p><p class="hint">'+(trialActive?'If you authorise now, recurring charges are scheduled to begin after your trial ends on '+dateText(sub.trial_ends_at)+'. Curlec may perform a small card-authorisation check.':'Your subscription starts after you authorise payment with Curlec.')+'</p><button class="primary" id="subscribeNow">'+(trialActive?'Continue after my free trial':'Subscribe securely')+'</button></div>')+
-  (sub?.provider_subscription_id&&!sub?.is_comped&&['trialing','pending','active','past_due','paused'].includes(sub.status)?'<div class="card"><h3>Subscription controls</h3><p class="hint">You can cancel renewal from here. Access continues until the provider confirms the end of the paid period.</p><button class="danger" id="cancelSubscription">Cancel renewal</button></div>':'')+
+   waitingForTrial?'<div class="card"><h3>Your trial is set up</h3><p class="hint">Your payment method is authorised. No further action is needed now. Recurring billing is scheduled for '+dateText(sub.trial_ends_at)+'. You can cancel before then.</p></div>':
+   canStart?'<div class="card"><h2>Choose a plan</h2><label>Plan<select id="billingPlan">'+planOptions.map(p=>'<option value="'+p[0]+'" '+(p[0]===defaultPlan?'selected':'')+'>'+p[1]+'</option>').join('')+'</select></label><label>Billing frequency<select id="billingInterval">'+intervalOptions.map(p=>'<option value="'+p[0]+'" '+(p[0]==='monthly'?'selected':'')+'>'+p[1]+'</option>').join('')+'</select></label><p class="hint" id="billingPrice"></p><p class="hint">'+(trialActive?'If you authorise now, recurring charges are scheduled to begin after your trial ends on '+dateText(sub.trial_ends_at)+'. Curlec may make a small card-authorisation transaction which is refunded for a future-start subscription.':'Your subscription starts after you authorise payment with Curlec.')+'</p><button class="primary" id="subscribeNow">'+(sub?.provider_status==='created'?'Continue secure checkout':trialActive?'Continue after my free trial':'Subscribe securely')+'</button></div>':
+   '<div class="card"><h3>Subscription status</h3><p class="hint">'+(sub?.status==='past_due'?'A payment needs attention. Please check your Curlec customer notification or contact support.':sub?.status==='pending'?'Your payment is pending confirmation. Refresh this page shortly.':'Your current subscription is already linked to this workspace.')+'</p></div>')+
+  (sub?.provider_subscription_id&&!sub?.is_comped&&['trialing','pending','active','past_due','paused'].includes(sub.status)?'<div class="card"><h3>Subscription controls</h3><p class="hint">You can cancel future billing from here. During a free trial, cancellation stops the scheduled start immediately.</p><button class="danger" id="cancelSubscription">'+(trialActive||sub?.provider_status==='created'?'Cancel trial / checkout':'Cancel renewal')+'</button></div>':'')+
   '<div class="card"><h3>Lifetime access</h3><p class="hint">Lifetime will be a separate, limited one-time founding offer. It is not available as an automatic recurring plan yet.</p></div>'+
   '<p class="hint">Prices shown are proposed launch prices in MYR. Checkout only works after the Curlec merchant account and secure server keys are configured. No payment details are stored by Our Home.</p>';
  const updatePrice=()=>{
@@ -371,25 +375,22 @@ async function subscriptionPage(){
    const {data,error}=await db.functions.invoke('curlec-create-subscription',{body:{household_id:me.house,plan:plan,billing_interval:interval}});
    if(error)throw error;if(data?.error)throw new Error(data.error);
    await loadCurlecCheckout();
-   const checkout=new window.Razorpay({
-    key:data.key_id,subscription_id:data.subscription_id,name:'Our Home',
-    description:plan.charAt(0).toUpperCase()+plan.slice(1)+' · '+interval,
-    prefill:{name:me.displayName,email:me.email},
-    theme:{color:'#A65B7D'},
-    handler:async response=>{
-     const {data:verified,error:verifyError}=await db.functions.invoke('curlec-confirm-subscription',{body:response});
-     if(verifyError)throw verifyError;if(!verified?.verified)throw new Error('We could not verify the payment authorisation. Please contact support.');
-     toast('Payment method authorised. Your subscription status will update securely.');
-     await render();
-    },
-    modal:{ondismiss:()=>toast('Checkout closed. No payment confirmation received.')}
-   });
+   const checkout=new window.Razorpay({key:data.key_id,subscription_id:data.subscription_id,name:'Our Home',description:plan.charAt(0).toUpperCase()+plan.slice(1)+' · '+interval,prefill:{name:me.displayName,email:me.email},theme:{color:'#A65B7D'},handler:async response=>{
+    const {data:verified,error:verifyError}=await db.functions.invoke('curlec-confirm-subscription',{body:response});
+    if(verifyError)throw verifyError;if(!verified?.verified)throw new Error('We could not verify the payment authorisation. Please contact support.');
+    toast('Payment method authorised. Your subscription status will update securely.');await render();
+   },modal:{ondismiss:()=>toast('Checkout closed. No payment confirmation received.')}});
    checkout.open();
-  }catch(e){toast(e.message||'Unable to open checkout.');btn.disabled=false;btn.textContent=trialActive?'Continue after my free trial':'Subscribe securely';}
+  }catch(e){toast(e.message||'Unable to open checkout.');btn.disabled=false;btn.textContent=sub?.provider_status==='created'?'Continue secure checkout':trialActive?'Continue after my free trial':'Subscribe securely';}
  };
  if($('#cancelSubscription'))$('#cancelSubscription').onclick=async()=>{
-  if(!confirm('Cancel automatic renewal for this workspace?'))return;
-  try{const {data,error}=await db.functions.invoke('curlec-cancel-subscription',{body:{household_id:me.house,cancel_at_period_end:true}});if(error)throw error;if(data?.error)throw new Error(data.error);toast('Cancellation request sent.');await render()}catch(e){fail(e)}
+  if(!confirm('Cancel future billing for this workspace?'))return;
+  try{
+   const cancelAtPeriodEnd=!(trialActive||sub?.provider_status==='created');
+   const {data,error}=await db.functions.invoke('curlec-cancel-subscription',{body:{household_id:me.house,cancel_at_period_end:cancelAtPeriodEnd}});
+   if(error)throw error;if(data?.error)throw new Error(data.error);
+   toast(cancelAtPeriodEnd?'Cancellation request sent.':'Future billing cancelled.');await render();
+  }catch(e){fail(e)}
  };
 }
 async function adminPage(){
