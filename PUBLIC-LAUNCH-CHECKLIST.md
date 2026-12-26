@@ -10,7 +10,7 @@
 - Subscription records and server-side plan entitlements for Family and Premium/Couple/Family cycle access.
 - Private owner billing dashboard.
 - Data backup/export.
-- Household-level currency preference, local currency suggestion and record-level currency grouping (no automatic FX conversion).
+- Household currency preference, locale-based suggestion, original-currency transaction storage, and timestamped indicative monthly conversions. Original transaction amounts/currencies remain unchanged; if rates are unavailable, the app falls back to original-currency grouping.
 - In-app household notifications, unread badge and short-lived toast alerts.
 - Recipient-only Love Notes with per-user unread/read state on Home and Little Things.
 - Plan-aware locked cards for Family and Cycle features on the homepage.
@@ -47,7 +47,7 @@
 - [ ] Test realtime notifications, offline/reconnect behaviour, backups and account recovery.
 - [ ] Complete interface localisation for English, Malay, Arabic and Chinese, including Arabic right-to-left layout and translated transactional emails.
 - [ ] Decide and implement device/browser push notifications if alerts must arrive while the app is closed; current live notifications are in-app while the app is open.
-- [ ] Complete end-to-end runtime QA of currency selection, mixed-currency records, workspace switching, partner invitations and every create/edit/delete flow.
+- [ ] Complete end-to-end runtime QA of currency selection, mixed-currency records, timestamped FX conversions and cache/fallback behaviour, workspace switching, partner invitations and every create/edit/delete flow.
 - [ ] Only then enable live checkout and announce paid subscriptions.
 
 ## Current payment status
