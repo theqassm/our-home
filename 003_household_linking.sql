@@ -3,7 +3,7 @@
 
 -- Composite household-scoped foreign keys must be deferred while a household is merged.
 -- This lets parent and child rows move together inside one transaction without breaking references.
-do $
+do $defer$
 declare c record;
 begin
   for c in
@@ -16,7 +16,7 @@ begin
   loop
     execute pg_catalog.format('alter table %s alter constraint %I deferrable initially deferred',c.table_name,c.conname);
   end loop;
-end $;
+end $defer$;
 
 create table if not exists public.household_link_invites (
   id uuid primary key default pg_catalog.gen_random_uuid(),
