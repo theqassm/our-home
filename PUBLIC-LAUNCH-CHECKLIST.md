@@ -7,41 +7,49 @@
 - One-use partner invitation links and multiple workspace membership.
 - Child profiles and child expenses.
 - Private period and cycle tracking.
-- Subscription records and plan entitlements for Family and Premium write access.
-- Curlec subscription Edge Functions and webhook endpoint deployed in Supabase.
+- Subscription records and server-side plan entitlements for Family and Premium/Couple/Family cycle access.
 - Private owner billing dashboard.
 - Data backup/export.
+- In-app household notifications, unread badge and short-lived toast alerts.
+- Plan-aware locked cards for Family and Cycle features on the homepage.
 
-## Required before paid launch
+## Required before public paid launch
+
+### Brand, email and account access
 - [ ] Choose the final brand name and secure the domain.
+- [ ] Verify a sending subdomain and configure custom SMTP (Brevo is the current free-tier candidate).
+- [ ] Add SPF and DKIM records; publish DMARC after sender alignment is verified.
+- [ ] Keep per-user cooldowns and conservative hourly limits; do not disable email confirmation or remove abuse protection.
+- [ ] Re-test signup confirmation and password recovery using the verified sender.
+- [ ] Enable leaked-password protection in Supabase Auth.
+- [ ] Complete self-service account deletion and the shared-workspace data handover process.
+
+### Plans and payments
 - [ ] Confirm final plan inclusions and weekly/monthly/yearly prices.
-- [ ] Decide whether the lifetime offer exists, its price, quantity cap and exact scope.
-- [ ] Create and verify a Curlec merchant account.
-- [ ] Add Curlec test credentials as Supabase Edge Function secrets: CURLEC_KEY_ID and CURLEC_KEY_SECRET.
-- [ ] Configure a Curlec test webhook and add CURLEC_WEBHOOK_SECRET in Supabase.
-- [ ] Test trial authorisation, first charge, renewal, failed payment, retry, cancellation and refund handling.
-- [ ] Complete feature gating for every paid feature and confirm read-only access/export after expiry.
-- [ ] Add self-service account deletion and a documented shared-data handover process.
-- [ ] Complete privacy notice, terms, refund policy and PDPA review.
+- [ ] Confirm supported currencies, local display rules, taxes and renewal terms.
+- [ ] Decide whether a lifetime offer exists, its price, quantity cap and exact scope.
+- [ ] Create and verify a PayPal Business account.
+- [ ] Create PayPal Sandbox and Live REST apps; configure credentials only as Supabase Edge Function secrets.
+- [ ] Implement PayPal subscription creation, approval return flow, cancellation and verified webhooks.
+- [ ] Configure the PayPal webhook and store its webhook ID securely.
+- [ ] Test trial authorisation, first charge, renewal, failed payment, retry, cancellation, refund and duplicate webhook handling.
+- [ ] Verify every paid feature is enforced server-side and that expired users retain read/export access as intended.
+- [ ] Curlec is optional for a later Malaysia-specific payment phase; it is not the first-launch payment dependency.
+
+### Legal, support and quality
+- [ ] Publish a reviewed privacy notice, terms of service and refund/cancellation policy.
+- [ ] Complete Malaysian PDPA and applicable international privacy review.
 - [ ] Add a real support email and legal business identity.
 - [ ] Confirm merchant tax/invoice obligations and settlement account.
 - [ ] Test on iPhone Safari, Android Chrome and desktop browsers.
-- [ ] Only then replace test credentials with live credentials and announce paid subscriptions.
+- [ ] Test realtime notifications, offline/reconnect behaviour, backups and account recovery.
+- [ ] Only then enable live checkout and announce paid subscriptions.
 
-## Curlec webhook
-Endpoint: https://nquvhvcxyymckwhjygvc.supabase.co/functions/v1/curlec-webhook
-
-Events:
-- subscription.authenticated
-- subscription.activated
-- subscription.charged
-- subscription.pending
-- subscription.halted
-- subscription.cancelled
-- subscription.paused
-- subscription.resumed
-- subscription.completed
-- payment.failed
+## Current payment status
+- PayPal is the selected first payment provider but is not integrated yet.
+- Existing Curlec Edge Functions are a dormant prototype and are not called by the customer-facing subscription page.
+- The customer-facing app keeps checkout disabled and displays early-access status until PayPal setup and tests are complete.
+- No payment credentials should ever be committed to GitHub or shared in chat.
 
 ## Important
 Never commit payment secrets or Supabase secret keys to GitHub or put them in browser code. Add them only as Supabase Edge Function secrets.

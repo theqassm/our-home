@@ -348,70 +348,23 @@ document.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>askDelete('c
 }
 
 
-const billingPrices={premium:{weekly:4.90,monthly:9.90,yearly:99},couple:{weekly:6.90,monthly:16.90,yearly:169},family:{weekly:8.90,monthly:22.90,yearly:229}};
-function loadCurlecCheckout(){
- return new Promise((resolve,reject)=>{
-  if(window.Razorpay)return resolve();
-  const script=document.createElement('script');script.src='https://checkout.razorpay.com/v1/checkout.js';
-  script.onload=()=>resolve();script.onerror=()=>reject(new Error('Could not load the secure payment window.'));
-  document.head.appendChild(script);
- });
-}
 async function subscriptionPage(){
  const rows=await get('subscriptions','*',{eq:{household_id:me.house}});
  const sub=rows[0]||null;
- const defaultPlan=['premium','couple','family'].includes(sub?.plan)?sub.plan:(me.workspaceType==='family'?'family':me.workspaceType==='couple'?'couple':'premium');
  const trialEnd=sub?.trial_ends_at?new Date(sub.trial_ends_at):null;
  const trialActive=!!(sub?.status==='trialing'&&trialEnd&&trialEnd.getTime()>Date.now());
  const daysLeft=trialActive?Math.max(1,Math.ceil((trialEnd.getTime()-Date.now())/86400000)):0;
- const currentLabel=sub?.is_comped?'Founder complimentary access':sub?.status==='trialing'?(trialActive?'Free trial · '+daysLeft+' days left':'Trial ended'):sub?.status==='active'?'Active subscription':sub?.status==='past_due'?'Payment needs attention':sub?.status==='canceled'?'Cancelled':sub?.status==='expired'?'Expired':sub?.status==='pending'?'Payment setup pending':'Free access';
- const currentPrice=sub?billingPrices[sub.plan]?.[sub.billing_interval]:null;
- const planOptions=[['premium','Premium'],['couple','Couple'],['family','Family']];
- const intervalOptions=[['weekly','Weekly'],['monthly','Monthly'],['yearly','Yearly']];
- const canStart=!sub?.is_comped&&(!sub?.provider_subscription_id||sub?.provider_status==='created'||['canceled','expired','free'].includes(sub?.status));
- const waitingForTrial=!!(sub?.provider_status==='authenticated'&&trialActive);
- const rowsHtml='<div class="card"><span class="pill '+(sub?.is_comped?'green':'pink')+'">'+esc(currentLabel)+'</span><h2 style="margin-top:10px">'+esc(sub?.is_comped?'Our Home founder access':(sub?.plan||'Free').replace('_',' '))+'</h2><p class="hint">'+(trialActive?'Your current early-access trial ends on '+dateText(sub.trial_ends_at)+'.':sub?.is_comped?'This workspace is complimentary and will not be charged.':sub?.provider_subscription_id?'Billing interval: '+esc(sub.billing_interval||''):'No paid subscription is linked to this workspace yet.')+'</p>'+(waitingForTrial?'<p class="hint">Your payment method is authorised. Recurring billing is scheduled to begin after your trial ends.</p>':'')+(sub?.cancel_at_period_end?'<p class="hint">Cancellation is scheduled at the end of the current billing period.</p>':'')+(currentPrice?' <p><strong>Current price: '+money(currentPrice,'MYR')+' / '+esc(sub.billing_interval)+'</strong></p>':'')+'</div>';
- $('#app').innerHTML=head('Plan & billing','Manage your workspace plan and recurring payments.')+rowsHtml+
-  (sub?.is_comped?'<div class="card"><h3>You have founder access</h3><p class="hint">Your original Our Home workspace has complimentary access while you build and test the product.</p></div>':
-   waitingForTrial?'<div class="card"><h3>Your trial is set up</h3><p class="hint">Your payment method is authorised. No further action is needed now. Recurring billing is scheduled for '+dateText(sub.trial_ends_at)+'. You can cancel before then.</p></div>':
-   canStart?'<div class="card"><h2>Choose a plan</h2><label>Plan<select id="billingPlan" '+(sub?.provider_status==='created'?'disabled':'')+'>'+planOptions.map(p=>'<option value="'+p[0]+'" '+(p[0]===defaultPlan?'selected':'')+'>'+p[1]+'</option>').join('')+'</select></label><label>Billing frequency<select id="billingInterval" '+(sub?.provider_status==='created'?'disabled':'')+'>'+intervalOptions.map(p=>'<option value="'+p[0]+'" '+(p[0]===(sub?.provider_status==='created'?sub.billing_interval:'monthly')?'selected':'')+'>'+p[1]+'</option>').join('')+'</select></label><p class="hint" id="billingPrice"></p><p class="hint">'+(trialActive?'If you authorise now, recurring charges are scheduled to begin after your trial ends on '+dateText(sub.trial_ends_at)+'. Curlec may make a small card-authorisation transaction which is refunded for a future-start subscription.':'Your subscription starts after you authorise payment with Curlec.')+'</p><button class="primary" id="subscribeNow">'+(sub?.provider_status==='created'?'Continue secure checkout':trialActive?'Continue after my free trial':'Subscribe securely')+'</button></div>':
-   '<div class="card"><h3>Subscription status</h3><p class="hint">'+(sub?.status==='past_due'?'A payment needs attention. Please check your Curlec customer notification or contact support.':sub?.status==='pending'?'Your payment is pending confirmation. Refresh this page shortly.':'Your current subscription is already linked to this workspace.')+'</p></div>')+
-  (sub?.provider_subscription_id&&!sub?.is_comped&&['trialing','pending','active','past_due','paused'].includes(sub.status)?'<div class="card"><h3>Subscription controls</h3><p class="hint">You can cancel future billing from here. During a free trial, cancellation stops the scheduled start immediately.</p><button class="danger" id="cancelSubscription">'+(trialActive||sub?.provider_status==='created'?'Cancel trial / checkout':'Cancel renewal')+'</button></div>':'')+
-  '<div class="card"><h3>Lifetime access</h3><p class="hint">Lifetime will be a separate, limited one-time founding offer. It is not available as an automatic recurring plan yet.</p></div>'+
-  '<p class="hint">Prices shown are proposed launch prices in MYR. Checkout only works after the Curlec merchant account and secure server keys are configured. No payment details are stored by Our Home.</p>';
- const updatePrice=()=>{
-  const plan=$('#billingPlan')?.value||defaultPlan,interval=$('#billingInterval')?.value||(sub?.provider_status==='created'?sub.billing_interval:'monthly');
-  const amount=billingPrices[plan][interval];
-  if($('#billingPrice'))$('#billingPrice').textContent='RM '+amount.toFixed(2)+' / '+interval+'. Yearly plans are billed once per year.';
- };
- if($('#billingPlan'))$('#billingPlan').onchange=updatePrice;
- if($('#billingInterval'))$('#billingInterval').onchange=updatePrice;
- updatePrice();
- if($('#subscribeNow'))$('#subscribeNow').onclick=async()=>{
-  const btn=$('#subscribeNow');btn.disabled=true;btn.textContent='Preparing secure checkout…';
-  try{
-   const plan=$('#billingPlan').value,interval=$('#billingInterval').value;
-   const {data,error}=await db.functions.invoke('curlec-create-subscription',{body:{household_id:me.house,plan:plan,billing_interval:interval}});
-   if(error)throw error;if(data?.error)throw new Error(data.error);
-   await loadCurlecCheckout();
-   const checkout=new window.Razorpay({key:data.key_id,subscription_id:data.subscription_id,name:'Our Home',description:plan.charAt(0).toUpperCase()+plan.slice(1)+' · '+interval,prefill:{name:me.displayName,email:me.email},theme:{color:'#A65B7D'},handler:async response=>{
-    const {data:verified,error:verifyError}=await db.functions.invoke('curlec-confirm-subscription',{body:response});
-    if(verifyError)throw verifyError;if(!verified?.verified)throw new Error('We could not verify the payment authorisation. Please contact support.');
-    toast('Payment method authorised. Your subscription status will update securely.');await render();
-   },modal:{ondismiss:()=>toast('Checkout closed. No payment confirmation received.')}});
-   checkout.open();
-  }catch(e){toast(e.message||'Unable to open checkout.');btn.disabled=false;btn.textContent=sub?.provider_status==='created'?'Continue secure checkout':trialActive?'Continue after my free trial':'Subscribe securely';}
- };
- if($('#cancelSubscription'))$('#cancelSubscription').onclick=async()=>{
-  if(!confirm('Cancel future billing for this workspace?'))return;
-  try{
-   const cancelAtPeriodEnd=!(trialActive||sub?.provider_status==='created');
-   const {data,error}=await db.functions.invoke('curlec-cancel-subscription',{body:{household_id:me.house,cancel_at_period_end:cancelAtPeriodEnd}});
-   if(error)throw error;if(data?.error)throw new Error(data.error);
-   toast(cancelAtPeriodEnd?'Cancellation request sent.':'Future billing cancelled.');await render();
-  }catch(e){fail(e)}
- };
+ const currentLabel=sub?.is_comped?'Founder complimentary access':sub?.status==='trialing'?(trialActive?'Free trial · '+daysLeft+' days left':'Trial ended'):sub?.status==='active'?'Active subscription':sub?.status==='past_due'?'Payment needs attention':sub?.status==='canceled'?'Cancelled':sub?.status==='expired'?'Expired':sub?.status==='pending'?'Payment setup pending':'Free early access';
+ const planName=sub?.is_comped?'Founder access':(sub?.plan||'Free').replace('_',' ');
+ const statusNote=trialActive?'Your early-access trial ends on '+dateText(sub.trial_ends_at)+'. No payment is being collected during early access.':sub?.is_comped?'This workspace has complimentary founder access and will not be charged.':sub?.status==='active'?'Your workspace currently has an active subscription.':sub?.status==='past_due'?'A payment needs attention. Contact support before making changes.':'You can use the current early-access features without entering payment details.';
+ const planCards=[['Premium','Personal tools and enhanced everyday planning.'],['Couple','Shared tools for two people and their household.'],['Family','Family planning and child-related tools.']];
+ $('#app').innerHTML=head('Plan & billing','Your access, trial and future subscription options.')+
+  '<div class="card"><span class="pill '+(sub?.is_comped?'green':'pink')+'">'+esc(currentLabel)+'</span><h2 style="margin-top:10px">'+esc(planName)+'</h2><p class="hint">'+esc(statusNote)+'</p></div>'+
+  '<div class="card"><h2>Plans</h2><p class="hint">We are finalising plan inclusions and prices before paid subscriptions open. You will see the price in your selected currency before any payment is requested.</p>'+planCards.map(p=>'<div class="row"><div class="row-main"><div class="row-title">'+esc(p[0])+'</div><div class="row-sub">'+esc(p[1])+'</div></div><span class="pill gray">Coming soon</span></div>').join('')+'</div>'+
+  '<div class="card"><h2>Payments are not open yet</h2><p class="hint">PayPal will be our first payment option. We may add Curlec later for Malaysia. No payment details are collected and no subscription charge will be made during this early-access stage.</p></div>'+
+  '<p class="hint">Final prices, included features, taxes, renewal terms, cancellation and refund details will be displayed and reviewed before checkout is enabled.</p>';
 }
+
 async function adminPage(){
  if(!me.isAdmin){$('#app').innerHTML=head('Owner dashboard')+'<div class="card">Owner access only.</div>';return;}
  $('#app').innerHTML=head('Owner dashboard','Private business overview for the Our Home owner.')+'<div class="card">Loading your business overview…</div>';
