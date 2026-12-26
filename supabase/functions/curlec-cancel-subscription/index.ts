@@ -6,7 +6,7 @@ Deno.serve(async(req)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
  if(req.method!=="POST")return reply({error:"Method not allowed."},405);
  try{
-  const url=Deno.env.get("SUPABASE_URL"),keys=JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS")||"{}"),secretKey=(keys.default||Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")),keyId=Deno.env.get("CURLEC_KEY_ID"),keySecret=Deno.env.get("CURLEC_KEY_SECRET");
+  const url=Deno.env.get("SUPABASE_URL"),keys=JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS")||"{}"),secretKey=keys.default,keyId=Deno.env.get("CURLEC_KEY_ID"),keySecret=Deno.env.get("CURLEC_KEY_SECRET");
   if(!url||!secretKey)return reply({error:"Server configuration is incomplete."},500);
   if(!keyId||!keySecret)return reply({error:"Curlec credentials have not been configured yet."},503);
   const token=(req.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"");if(!token)return reply({error:"Please sign in again."},401);
