@@ -408,10 +408,13 @@ async function adminPage(){
 }
 
 async function familyPage(){
- const [children,expenses]=await Promise.all([
+ const [children,expenses,subs]=await Promise.all([
   get('child_profiles','*',{order:'created_at'}),
-  get('child_expenses','*',{order:'expense_date',ascending:false,limit:250})
+  get('child_expenses','*',{order:'expense_date',ascending:false,limit:250}),
+  get('subscriptions','*',{eq:{household_id:me.house}})
  ]);
+ const sub=subs[0];
+ const familyAccess=!!(me.isAdmin||sub?.is_comped||((sub?.status==='active'||(sub?.status==='trialing'&&sub?.trial_ends_at&&Date.parse(sub.trial_ends_at)>Date.now()))&&sub?.plan==='family'));
  const total=expenses.reduce((sum,x)=>sum+Number(x.amount||0),0);
  const ageText=dob=>{
   if(!dob)return 'Birthday not added';
@@ -431,38 +434,39 @@ async function familyPage(){
   {name:'notes',label:'Notes',type:'textarea',value:record?.notes||''}
  ];
  const childCards=children.map(child=>{
-  const rows=expenses.filter(x=>x.child_id===child.id);
-  const spent=rows.reduce((sum,x)=>sum+Number(x.amount||0),0);
-  const list=rows.map(x=>row(esc(x.description),dateText(x.expense_date)+' · '+esc(x.category)+' · Paid by '+esc(personName(x.paid_by)),'<div class="amount">'+money(x.amount,x.currency)+'</div><button class="small" data-edit-child-expense="'+x.id+'">Edit</button> <button class="small danger" data-delete-child-expense="'+x.id+'">×</button>')).join('');
-  return '<div class="card"><div class="section-head"><h2>🧸 '+esc(child.name)+'</h2><div><button class="small" data-edit-child="'+child.id+'">Edit</button> <button class="small danger" data-delete-child="'+child.id+'">×</button></div></div><p class="hint">'+ageText(child.date_of_birth)+(child.date_of_birth?' · Born '+dateText(child.date_of_birth):'')+'</p>'+(child.notes?'<p>'+esc(child.notes)+'</p>':'')+'<div class="stats"><div class="stat"><small>Recorded expenses</small><b>'+money(spent,me.currency)+'</b></div><div class="stat"><small>Entries</small><b>'+rows.length+'</b></div></div><div class="actions"><button class="soft small" data-add-child-expense="'+child.id+'">＋ Add expense</button></div><h3>Recent expenses</h3>'+(list||empty('No expenses recorded for '+esc(child.name)+' yet.'))+'</div>';
+  const rows=expenses.filter(x=>x.child_id===child.id),spent=rows.reduce((sum,x)=>sum+Number(x.amount||0),0);
+  const list=rows.map(x=>row(esc(x.description),dateText(x.expense_date)+' · '+esc(x.category)+' · Paid by '+esc(personName(x.paid_by)),'<div class="amount">'+money(x.amount,x.currency)+'</div><button class="small" data-edit-child-expense="'+x.id+'" '+(familyAccess?'':'disabled')+'>Edit</button> <button class="small danger" data-delete-child-expense="'+x.id+'" '+(familyAccess?'':'disabled')+'>×</button>')).join('');
+  return '<div class="card"><div class="section-head"><h2>🧸 '+esc(child.name)+'</h2><div><button class="small" data-edit-child="'+child.id+'" '+(familyAccess?'':'disabled')+'>Edit</button> <button class="small danger" data-delete-child="'+child.id+'" '+(familyAccess?'':'disabled')+'>×</button></div></div><p class="hint">'+ageText(child.date_of_birth)+(child.date_of_birth?' · Born '+dateText(child.date_of_birth):'')+'</p>'+(child.notes?'<p>'+esc(child.notes)+'</p>':'')+'<div class="stats"><div class="stat"><small>Recorded expenses</small><b>'+money(spent,me.currency)+'</b></div><div class="stat"><small>Entries</small><b>'+rows.length+'</b></div></div><div class="actions"><button class="soft small" data-add-child-expense="'+child.id+'" '+(familyAccess?'':'disabled')+'>＋ Add expense</button></div><h3>Recent expenses</h3>'+(list||empty('No expenses recorded for '+esc(child.name)+' yet.'))+'</div>';
  }).join('');
  $('#app').innerHTML=head('Children & family','Keep child profiles and their expenses together in your shared space.')+
   '<div class="stats"><div class="stat"><small>Children</small><b>'+children.length+'</b></div><div class="stat"><small>Total recorded expenses</small><b>'+money(total,me.currency)+'</b></div></div>'+
-  '<div class="actions"><button class="primary" id="addChild">＋ Add child</button><button id="addChildExpense" '+(children.length?'':'disabled')+'>＋ Add expense</button></div>'+
-  (childCards||empty('No child profiles yet. Add a child to start keeping their routines and expenses organised.'))+
+  '<div class="actions"><button class="primary" id="addChild" '+(familyAccess?'':'disabled')+'>＋ Add child</button><button id="addChildExpense" '+(children.length&&familyAccess?'':'disabled')+'>＋ Add expense</button></div>'+
+  (childCards||empty('No child profiles yet. Add a child to start keeping their expenses organised.'))+
+  (familyAccess?'':'<div class="card"><h3>Family plan required</h3><p class="hint">Your existing child records remain visible. Upgrade to Family to add or edit child profiles and expenses.</p><button data-go="Subscription">View plans</button></div>')+
   '<p class="hint">Child profiles are managed by the adults in this space. Children do not need their own login. Only members of this shared space can see these records.</p>';
- $('#addChild').onclick=()=>openModal('Add child',[{name:'name',label:'Child name',required:true},{name:'date_of_birth',label:'Date of birth',type:'date'},{name:'notes',label:'Notes (optional)',type:'textarea'}],v=>insert('child_profiles',{household_id:me.house,created_by:me.id,name:v.name,date_of_birth:v.date_of_birth,notes:v.notes||null}));
- $('#addChildExpense').onclick=()=>openModal('Add child expense',expenseFields(null,null),v=>insert('child_expenses',{household_id:me.house,child_id:v.child_id,paid_by:v.paid_by||me.id,created_by:me.id,category:v.category,description:v.description,amount:v.amount,currency:me.currency,expense_date:v.expense_date,notes:v.notes||null}));
+ if($('#addChild'))$('#addChild').onclick=()=>openModal('Add child',[{name:'name',label:'Child name',required:true},{name:'date_of_birth',label:'Date of birth',type:'date'},{name:'notes',label:'Notes (optional)',type:'textarea'}],v=>insert('child_profiles',{household_id:me.house,created_by:me.id,name:v.name,date_of_birth:v.date_of_birth,notes:v.notes||null}));
+ if($('#addChildExpense'))$('#addChildExpense').onclick=()=>openModal('Add child expense',expenseFields(null,null),v=>insert('child_expenses',{household_id:me.house,child_id:v.child_id,paid_by:v.paid_by||me.id,created_by:me.id,category:v.category,description:v.description,amount:v.amount,currency:me.currency,expense_date:v.expense_date,notes:v.notes||null}));
  document.querySelectorAll('[data-add-child-expense]').forEach(b=>b.onclick=()=>openModal('Add expense for '+(children.find(c=>c.id===b.dataset.addChildExpense)?.name||'child'),expenseFields(b.dataset.addChildExpense,null),v=>insert('child_expenses',{household_id:me.house,child_id:v.child_id,paid_by:v.paid_by||me.id,created_by:me.id,category:v.category,description:v.description,amount:v.amount,currency:me.currency,expense_date:v.expense_date,notes:v.notes||null})));
  document.querySelectorAll('[data-edit-child]').forEach(b=>b.onclick=()=>{const c=children.find(x=>x.id===b.dataset.editChild);if(c)openModal('Edit child profile',[{name:'name',label:'Child name',required:true,value:c.name},{name:'date_of_birth',label:'Date of birth',type:'date',value:c.date_of_birth},{name:'notes',label:'Notes',type:'textarea',value:c.notes||''}],v=>update('child_profiles',c.id,{name:v.name,date_of_birth:v.date_of_birth,notes:v.notes||null}))});
  document.querySelectorAll('[data-delete-child]').forEach(b=>b.onclick=async()=>{const c=children.find(x=>x.id===b.dataset.deleteChild);if(c&&confirm('Delete '+c.name+' and their recorded expenses?')){try{await remove('child_profiles',c.id);await render()}catch(e){fail(e)}}});
  document.querySelectorAll('[data-edit-child-expense]').forEach(b=>b.onclick=()=>{const x=expenses.find(y=>y.id===b.dataset.editChildExpense);if(x)openModal('Edit child expense',expenseFields(x.child_id,x),v=>update('child_expenses',x.id,{child_id:v.child_id,paid_by:v.paid_by||me.id,category:v.category,description:v.description,amount:v.amount,expense_date:v.expense_date,notes:v.notes||null}))});
  document.querySelectorAll('[data-delete-child-expense]').forEach(b=>b.onclick=async()=>{const x=expenses.find(y=>y.id===b.dataset.deleteChildExpense);if(x&&confirm('Delete this child expense?')){try{await remove('child_expenses',x.id);await render()}catch(e){fail(e)}}});
 }
-
 function cycleDaysBetween(a,b){return Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/86400000)}
 async function cyclePage(){
  if(viewProfileId!=='all'&&viewProfileId!==me.id){$('#app').innerHTML=head('Period & cycle tracker','This personal health space is private to your account.')+'<div class="card"><p>Your period and cycle entries are not shared with your partner. Switch to your own profile to view them.</p></div>';return;}
- const rows=await get('menstrual_logs','*',{order:'period_start',ascending:false,limit:36,eq:{owner_id:me.id}});
+ const [rows,subRows]=await Promise.all([
+  get('menstrual_logs','*',{order:'period_start',ascending:false,limit:36,eq:{owner_id:me.id}}),
+  get('subscriptions','*')
+ ]);
+ const cycleAccess=!!(me.isAdmin||subRows.some(s=>s.is_comped||((s.status==='active'||(s.status==='trialing'&&s.trial_ends_at&&Date.parse(s.trial_ends_at)>Date.now()))&&['premium','couple','family'].includes(s.plan))));
  const ordered=rows.slice().sort((a,b)=>a.period_start.localeCompare(b.period_start));
  const gaps=ordered.slice(1).map((x,i)=>cycleDaysBetween(ordered[i].period_start,x.period_start)).filter(n=>n>0&&n<=120);
  const average=gaps.length?Math.round(gaps.reduce((a,b)=>a+b,0)/gaps.length):null;
- const latest=ordered[ordered.length-1];
- const cycleDay=latest?cycleDaysBetween(latest.period_start,today())+1:null;
+ const latest=ordered[ordered.length-1],cycleDay=latest?cycleDaysBetween(latest.period_start,today())+1:null;
  let phase='Not enough cycle history yet';
  if(latest&&cycleDay>0&&average){
-  const periodDays=latest.period_end?cycleDaysBetween(latest.period_start,latest.period_end)+1:5;
-  const ovulationDay=average-14;
+  const periodDays=latest.period_end?cycleDaysBetween(latest.period_start,latest.period_end)+1:5,ovulationDay=average-14;
   if(cycleDay<=periodDays)phase=latest.period_end?'Menstrual phase · based on your logged dates':'Estimated menstrual phase · add an end date for accuracy';
   else if(ovulationDay>0&&cycleDay>=ovulationDay-1&&cycleDay<=ovulationDay+1)phase='Estimated ovulation window';
   else if(ovulationDay>0&&cycleDay<ovulationDay-1)phase='Estimated follicular phase';
@@ -479,17 +483,17 @@ async function cyclePage(){
   {name:'mood',label:'Mood (optional)',type:'select',value:x?.mood||'',options:[{value:'',label:'Not logged'},...['Okay','Happy','Low','Irritable','Anxious','Sensitive','Other'].map(a=>({value:a,label:a}))]},
   {name:'notes',label:'Private notes',type:'textarea',value:x?.notes||''}
  ];
- const history=rows.map(x=>row(dateText(x.period_start)+(x.period_end?' – '+dateText(x.period_end):' · End date not added'),esc(x.flow)+' flow'+(x.symptoms?.length?' · '+esc(x.symptoms.join(', ')):''),'<button class="small" data-edit-cycle="'+x.id+'">Edit</button> <button class="small danger" data-delete-cycle="'+x.id+'">×</button>')).join('');
+ const history=rows.map(x=>row(dateText(x.period_start)+(x.period_end?' – '+dateText(x.period_end):' · End date not added'),esc(x.flow)+' flow'+(x.symptoms?.length?' · '+esc(x.symptoms.join(', ')):''),'<button class="small" data-edit-cycle="'+x.id+'" '+(cycleAccess?'':'disabled')+'>Edit</button> <button class="small danger" data-delete-cycle="'+x.id+'" '+(cycleAccess?'':'disabled')+'>×</button>')).join('');
  $('#app').innerHTML=head('Period & cycle tracker','A private personal health space. Your entries are never shared with your partner.')+
   '<div class="card"><span class="pill pink">Private to your account</span><h2 style="margin-top:10px">Your current cycle</h2><div class="stats"><div class="stat"><small>Cycle day</small><b>'+(cycleDay&&cycleDay>0?cycleDay:'—')+'</b></div><div class="stat"><small>Recent average</small><b>'+(average?average+' days':'—')+'</b></div></div><p><strong>'+esc(phase)+'</strong></p><p class="hint">'+(nextDate?'Next period estimate: '+dateText(nextDate):'Log at least two period start dates to begin estimating your cycle length.')+'</p></div>'+
-  '<div class="actions"><button class="primary" id="addCycle">＋ Log a period</button></div>'+
+  '<div class="actions"><button class="primary" id="addCycle" '+(cycleAccess?'':'disabled')+'>＋ Log a period</button></div>'+
   '<div class="card"><h2>Cycle history</h2>'+(history||empty('No period entries yet. Add your first period start date to begin.'))+'</div>'+
+  (cycleAccess?'':'<div class="card"><h3>Premium plan required</h3><p class="hint">Your existing period entries remain private and viewable. Upgrade to Premium, Couple or Family to add or edit entries.</p><button data-go="Subscription">View plans</button></div>')+
   '<div class="card"><h3>A note about predictions</h3><p class="hint">Cycle length and phase estimates are based only on the dates you log. Ovulation is not confirmed by a calendar. Predictions can be inaccurate, especially with irregular cycles, and this tracker is not contraception or a medical diagnosis.</p></div>';
- $('#addCycle').onclick=()=>openModal('Log a period',fields(null),v=>insert('menstrual_logs',{owner_id:me.id,period_start:v.period_start,period_end:v.period_end,flow:v.flow,symptoms:(v.symptoms||'').split(',').map(s=>s.trim()).filter(Boolean),mood:v.mood||null,notes:v.notes||null}));
+ if($('#addCycle'))$('#addCycle').onclick=()=>openModal('Log a period',fields(null),v=>insert('menstrual_logs',{owner_id:me.id,period_start:v.period_start,period_end:v.period_end,flow:v.flow,symptoms:(v.symptoms||'').split(',').map(s=>s.trim()).filter(Boolean),mood:v.mood||null,notes:v.notes||null}));
  document.querySelectorAll('[data-edit-cycle]').forEach(b=>b.onclick=()=>{const x=rows.find(y=>y.id===b.dataset.editCycle);if(x)openModal('Edit period entry',fields(x),v=>update('menstrual_logs',x.id,{period_start:v.period_start,period_end:v.period_end,flow:v.flow,symptoms:(v.symptoms||'').split(',').map(s=>s.trim()).filter(Boolean),mood:v.mood||null,notes:v.notes||null}))});
  document.querySelectorAll('[data-delete-cycle]').forEach(b=>b.onclick=async()=>{const x=rows.find(y=>y.id===b.dataset.deleteCycle);if(x&&confirm('Delete this period entry?')){try{await remove('menstrual_logs',x.id);await render()}catch(e){fail(e)}}});
 }
-
 async function journeyPage(){
 const milestones=await get('life_milestones','*',{order:'milestone_date'}),types=[['first_met','First met'],['first_date','First date'],['became_couple','Started being together'],['engagement','Engagement'],['marriage','Wedding / marriage'],['birthday','Birthday'],['anniversary','Anniversary'],['first_home','First home together'],['family_trip','First / special trip'],['custom','Other memory']];
 const counters=[milestoneCounter(milestones,'first_met','Since we met'),milestoneCounter(milestones,'first_date','Since our first date'),milestoneCounter(milestones,'became_couple','Since we got together'),milestoneCounter(milestones,'marriage','Since we got married')];
