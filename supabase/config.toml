@@ -7,8 +7,8 @@ verify_jwt = true
 [functions.curlec-cancel-subscription]
 verify_jwt = true
 
-[functions.curlec-webhook]
-verify_jwt = false
-
 [functions.owner-billing-dashboard]
 verify_jwt = true
+
+[functions.curlec-webhook]
+verify_jwt = false
