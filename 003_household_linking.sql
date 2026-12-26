@@ -132,13 +132,13 @@ declare
   v_acceptor_person text;
 begin
   if v_user is null then raise exception 'Please log in first.'; end if;
-  if p_code is null or pg_catalog.length(pg_catalog.trim(p_code))<12 then
+  if p_code is null or pg_catalog.length(pg_catalog.btrim(p_code))<12 then
     raise exception 'Enter the full invitation code.';
   end if;
 
   select * into v_invite
   from public.household_link_invites
-  where code=pg_catalog.upper(pg_catalog.trim(p_code))
+  where code=pg_catalog.upper(pg_catalog.btrim(p_code))
     and accepted_at is null and expires_at>now()
   for update;
 
