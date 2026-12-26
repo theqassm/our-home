@@ -10,6 +10,7 @@
 - Subscription records and server-side plan entitlements for Family and Premium/Couple/Family cycle access.
 - Private owner billing dashboard.
 - Data backup/export.
+- Household-level currency preference, local currency suggestion and record-level currency grouping (no automatic FX conversion).
 - In-app household notifications, unread badge and short-lived toast alerts.
 - Plan-aware locked cards for Family and Cycle features on the homepage.
 
