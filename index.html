@@ -336,7 +336,7 @@ const sub=subs0[0]||null;
 const planActive=!!(sub?.is_comped||(['active','trialing'].includes(sub?.status)&&(sub.status!=='trialing'||(sub.trial_ends_at&&Date.parse(sub.trial_ends_at)>Date.now()))));
 const familyAccess=planActive&&sub?.plan==='family';
 const cycleAccess=planActive&&['premium','couple','family'].includes(sub?.plan);
-const tx=forView(tx0),events=forView(events0),shifts=forView(shifts0),chores=forView(chores0),comps=forView(comps0),bills=forView(bills0),milestones=milestones0,noteReads=new Set(reads0.map(x=>x.note_id)),loveNotes=love0.filter(n=>!n.recipient_id||n.recipient_id===me.id);
+const tx=forView(tx0),events=forView(events0),shifts=forView(shifts0),chores=forView(chores0),comps=forView(comps0),bills=forView(bills0),milestones=milestones0,noteReads=new Set(reads0.map(x=>x.note_id)),loveNotes=love0.filter(n=>!n.recipient_id||n.recipient_id===me.id).sort((a,b)=>Number(noteReads.has(a.id))-Number(noteReads.has(b.id))||new Date(b.created_at)-new Date(a.created_at));
 const month=monthKey(),mt=tx.filter(x=>x.txn_date?.startsWith(month));
 const incomeRows=mt.filter(x=>x.type==='income'),expenseRows=mt.filter(x=>x.type==='expense'),incomeDisplay=moneyGroups(incomeRows),expenseDisplay=moneyGroups(expenseRows);
 const todayKey=today(),upcoming=events.filter(x=>x.event_date>=todayKey).slice(0,5),todayEvents=events.filter(x=>x.event_date===todayKey),due=bills.filter(x=>x.active!==false&&x.due_date&&x.due_date>=todayKey).slice(0,3);
