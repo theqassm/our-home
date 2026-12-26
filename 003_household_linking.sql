@@ -29,6 +29,14 @@ create table if not exists public.household_link_invites (
   created_at timestamptz not null default now()
 );
 
+do $pub$
+begin
+  if exists(select 1 from pg_catalog.pg_publication where pubname='supabase_realtime')
+     and not exists(select 1 from pg_catalog.pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='household_members') then
+    alter publication supabase_realtime add table public.household_members;
+  end if;
+end $pub$;
+
 alter table public.household_link_invites enable row level security;
 revoke all on table public.household_link_invites from anon, authenticated;
 
