@@ -1,6 +1,23 @@
 -- Our Home: safely link two existing one-person households.
 -- Run once in Supabase SQL Editor after 001_schema.sql and 002_security.sql.
 
+-- Composite household-scoped foreign keys must be deferred while a household is merged.
+-- This lets parent and child rows move together inside one transaction without breaking references.
+do $
+declare c record;
+begin
+  for c in
+    select conrelid::regclass as table_name, conname
+    from pg_catalog.pg_constraint
+    where contype='f'
+      and connamespace='public'::regnamespace
+      and pg_catalog.array_length(conkey,1)>1
+      and not condeferrable
+  loop
+    execute pg_catalog.format('alter table %s alter constraint %I deferrable initially deferred',c.table_name,c.conname);
+  end loop;
+end $;
+
 create table if not exists public.household_link_invites (
   id uuid primary key default pg_catalog.gen_random_uuid(),
   household_id uuid not null references public.households(id) on delete cascade,
@@ -149,6 +166,7 @@ begin
 
   -- Move membership first so ownership checks can validate both people in the destination household.
   perform pg_catalog.set_config('our_home.allow_household_link','on',true);
+  set constraints all deferred;
 
   delete from public.household_members
   where household_id=v_source and user_id=v_user;
