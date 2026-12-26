@@ -372,6 +372,7 @@ async function familyPage(){
 
 function cycleDaysBetween(a,b){return Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/86400000)}
 async function cyclePage(){
+ if(viewProfileId!=='all'&&viewProfileId!==me.id){$('#app').innerHTML=head('Period & cycle tracker','This personal health space is private to your account.')+'<div class="card"><p>Your period and cycle entries are not shared with your partner. Switch to your own profile to view them.</p></div>';return;}
  const rows=await get('menstrual_logs','*',{order:'period_start',ascending:false,limit:36,eq:{owner_id:me.id}});
  const ordered=rows.slice().sort((a,b)=>a.period_start.localeCompare(b.period_start));
  const gaps=ordered.slice(1).map((x,i)=>cycleDaysBetween(ordered[i].period_start,x.period_start)).filter(n=>n>0&&n<=120);
