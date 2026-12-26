@@ -41,7 +41,7 @@ const landingCopy={"en":{"meta.title":"Our Home — A calmer place for everyday 
 const languageSelect=document.getElementById('siteLanguage');
 const englishDefaults={};document.querySelectorAll('[data-i18n]').forEach(el=>{if(englishDefaults[el.dataset.i18n]===undefined)englishDefaults[el.dataset.i18n]=el.textContent});
 function preferredLandingLanguage(){
- try{const saved=localStorage.getItem('ourhome-welcome-language')||localStorage.getItem('our-home-language');if(saved&&landingCopy[saved])return saved}catch(e){}
+ try{const saved=localStorage.getItem('our-home-language')||localStorage.getItem('ourhome-welcome-language');if(saved&&landingCopy[saved])return saved}catch(e){}
  const l=(navigator.language||'en').toLowerCase();
  return l.startsWith('ms')?'ms':l.startsWith('ar')?'ar':l.startsWith('zh')?'zh':'en';
 }
