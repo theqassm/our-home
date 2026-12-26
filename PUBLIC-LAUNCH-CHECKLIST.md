@@ -44,6 +44,9 @@
 - [ ] Confirm merchant tax/invoice obligations and settlement account.
 - [ ] Test on iPhone Safari, Android Chrome and desktop browsers.
 - [ ] Test realtime notifications, offline/reconnect behaviour, backups and account recovery.
+- [ ] Complete interface localisation for English, Malay, Arabic and Chinese, including Arabic right-to-left layout and translated transactional emails.
+- [ ] Decide and implement device/browser push notifications if alerts must arrive while the app is closed; current live notifications are in-app while the app is open.
+- [ ] Complete end-to-end runtime QA of currency selection, mixed-currency records, workspace switching, partner invitations and every create/edit/delete flow.
 - [ ] Only then enable live checkout and announce paid subscriptions.
 
 ## Current payment status
