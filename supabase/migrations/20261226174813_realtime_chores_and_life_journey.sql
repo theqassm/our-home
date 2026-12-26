@@ -1,0 +1,1 @@
+alter publication supabase_realtime add table public.chore_completions, public.notifications, public.life_milestones;
