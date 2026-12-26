@@ -102,6 +102,42 @@ nav button{font-size:10px;color:#77716F}nav button.active{background:#F9E3EA;col
 @media(min-width:650px){main{max-width:760px}.brand-header{margin-top:14px}.profile-switcher{max-width:100%}}
 @media(max-width:390px){.brand-name{font-size:27px}.layout-picker button{font-size:12px}.welcome-copy h2{font-size:19px}.welcome-art{width:40%}}
 
+
+/* Final pastel design system — overrides the original dark theme everywhere */
+:root{
+  --cream:#FFF9F3;--ink:#373331;--green:#718A68;--line:#EFE5E1;
+  --muted:#77716F;--pink:#D96F91;--blue:#789CC8;--soft:#F8EEE8;
+  --white:#FFFFFF;--red:#B65C61;
+}
+html,body{background:#FFF9F3!important;color:#373331}
+body{background:linear-gradient(180deg,#FFF3F0 0,#FFF9F3 260px)!important}
+button{background:#FFFFFF;border-color:#F0E5E2;color:#49413F}
+button.primary,.hero{background:linear-gradient(120deg,#F7DCE5,#FBE9DF)!important;color:#514044!important;border:1px solid #F1D5DE!important;box-shadow:0 5px 16px #D99AAF18}
+button.primary{font-weight:800}
+button.soft{background:#FBECCB!important;border-color:#FBECCB!important;color:#5D5140}
+.hero .muted{color:#78646A!important}
+.card,.stat{background:#FFFFFFE8;border-color:#F0E7E2;box-shadow:0 4px 16px #7D5D4B0A}
+.stat:nth-child(4n+1){background:#FCEBF0}
+.stat:nth-child(4n+2){background:#EDF4E8}
+.stat:nth-child(4n+3){background:#FFF2D9}
+.stat:nth-child(4n){background:#EAF1FB}
+.tabs{background:#F4ECE8;border:1px solid #EFE3DE}
+.tabs button.active{background:#F7DCE5!important;color:#8D4F67!important;box-shadow:0 2px 8px #8D4F6715}
+nav{background:#FFFEFCF2!important;border-top:1px solid #F0E7E2}
+nav button.active{background:#F8E1E9!important;color:#A64F70!important}
+#toast{background:#51464A;color:#FFF9F3}
+#modal .panel,.panel-head{background:#FFF9F3}
+input,select,textarea{border-color:#E9DCD7;background:#FFFFFF}
+input:focus,select:focus,textarea:focus{border-color:#D98AA4;box-shadow:0 0 0 3px #D98AA420}
+.pill{background:#E6F0DE;color:#526A49}
+.pill.pink{background:#F9E1E9;color:#A65372}
+.pill.blue{background:#E2ECFA;color:#557AA8}
+.pill.gray{background:#F0ECE9;color:#716B67}
+.positive{color:#668B5A}.negative{color:#B66A70}
+.progress{background:#F1EAE4}.progress i{background:#91AD7C}
+.calendar button.selected{background:#F4D8E2!important;color:#704458!important}
+.calendar button.has{border-color:#B9CFA9;background:#EFF5E9}
+
 </style>
 </head>
 <body>
