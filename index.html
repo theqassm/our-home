@@ -380,9 +380,9 @@ async function cyclePage(){
  const cycleDay=latest?cycleDaysBetween(latest.period_start,today())+1:null;
  let phase='Not enough cycle history yet';
  if(latest&&cycleDay>0&&average){
-  const periodDays=latest.period_end?cycleDaysBetween(latest.period_start,latest.period_end)+1:null;
+  const periodDays=latest.period_end?cycleDaysBetween(latest.period_start,latest.period_end)+1:5;
   const ovulationDay=average-14;
-  if(periodDays&&cycleDay<=periodDays)phase='Menstrual phase · based on your logged dates';
+  if(cycleDay<=periodDays)phase=latest.period_end?'Menstrual phase · based on your logged dates':'Estimated menstrual phase · add an end date for accuracy';
   else if(ovulationDay>0&&cycleDay>=ovulationDay-1&&cycleDay<=ovulationDay+1)phase='Estimated ovulation window';
   else if(ovulationDay>0&&cycleDay<ovulationDay-1)phase='Estimated follicular phase';
   else if(cycleDay<=average)phase='Estimated luteal phase';
