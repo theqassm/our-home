@@ -204,15 +204,16 @@ async function loadBase(){
  const saved=localStorage.getItem('our-home-active-workspace');
  const member=mine.find(m=>m.household_id===saved)||mine[0];
  const memberIds=members.filter(m=>m.household_id===member.household_id).map(m=>m.user_id);
- const [profiles,spaces]=await Promise.all([
+ const [profiles,spaces,adminResult]=await Promise.all([
   q(db.from('profiles').select('id,person,display_name,currency,date_format,home_layout').in('id',memberIds)),
-  get('households','id,name,workspace_type')
+  get('households','id,name,workspace_type'),
+  db.from('platform_admins').select('user_id').eq('user_id',me.id).maybeSingle()
  ]);
  const profile=profiles.find(p=>p.id===me.id);
  if(!profile)throw new Error('Your profile is missing.');
  const activeSpace=spaces.find(s=>s.id===member.household_id);
  localStorage.setItem('our-home-active-workspace',member.household_id);
- me={...me,person:profile.person,displayName:profile.display_name||profile.person,house:member.household_id,houseName:activeSpace?.name||'My Space',workspaceType:activeSpace?.workspace_type||'solo',workspaces:spaces.filter(s=>mine.some(m=>m.household_id===s.id)),currency:profile.currency||'MYR',homeLayout:(profile.home_layout||'Cards').toLowerCase().replace(' ',''),people:Object.fromEntries(profiles.map(p=>[p.id,p.display_name||p.person])),profiles};
+ me={...me,person:profile.person,displayName:profile.display_name||profile.person,house:member.household_id,houseName:activeSpace?.name||'My Space',workspaceType:activeSpace?.workspace_type||'solo',workspaces:spaces.filter(s=>mine.some(m=>m.household_id===s.id)),currency:profile.currency||'MYR',homeLayout:(profile.home_layout||'Cards').toLowerCase().replace(' ',''),people:Object.fromEntries(profiles.map(p=>[p.id,p.display_name||p.person])),profiles,isAdmin:!!adminResult.data};
 }
 async function acceptInviteFromUrl(){
  const token=new URLSearchParams(location.search).get('invite');
@@ -222,7 +223,7 @@ async function acceptInviteFromUrl(){
  if(data)localStorage.setItem('our-home-active-workspace',data);
  history.replaceState({},'',location.pathname);
 }
-async function render(){if(!me)return;$('#nav').hidden=false;$('#nav').innerHTML=navItems.map(([n,i])=>`<button data-tab="${n}" class="${(tab===n||(['Work','Couple','Shopping','Little','Dates','Documents','Weekly','Notifications','Journey','Family','Cycle'].includes(tab)&&n==='More'))?'active':''}"><span class="ico">${i}</span>${n==='Chores'?'Tasks':n}</button>`).join('');try{if(tab==='Home')await homePage();if(tab==='Money')await moneyPage();if(tab==='Calendar')await calendarPage();if(tab==='Chores')await choresPage();if(tab==='Journey')await journeyPage();if(tab==='Family')await familyPage();if(tab==='Cycle')await cyclePage();if(tab==='More')await morePage();if(tab==='Work')await workPage();if(tab==='Couple')await couplePage();if(tab==='Shopping')await shoppingPage();if(tab==='Little')await littlePage();if(tab==='Dates')await datesPage();if(tab==='Documents')await documentsPage();if(tab==='Weekly')await weeklyPage();if(tab==='Notifications')await notificationsPage();applyViewMode();}catch(e){$('#app').innerHTML=head('Something went wrong')+`<div class="card error">${esc(e.message||e)}</div><button onclick="location.reload()">Reload</button>`;console.error(e)}}
+async function render(){if(!me)return;$('#nav').hidden=false;$('#nav').innerHTML=navItems.map(([n,i])=>`<button data-tab="${n}" class="${(tab===n||(['Work','Couple','Shopping','Little','Dates','Documents','Weekly','Notifications','Journey','Family','Cycle','Subscription','Admin'].includes(tab)&&n==='More'))?'active':''}"><span class="ico">${i}</span>${n==='Chores'?'Tasks':n}</button>`).join('');try{if(tab==='Home')await homePage();if(tab==='Money')await moneyPage();if(tab==='Calendar')await calendarPage();if(tab==='Chores')await choresPage();if(tab==='Journey')await journeyPage();if(tab==='Family')await familyPage();if(tab==='Cycle')await cyclePage();if(tab==='Subscription')await subscriptionPage();if(tab==='Admin')await adminPage();if(tab==='More')await morePage();if(tab==='Work')await workPage();if(tab==='Couple')await couplePage();if(tab==='Shopping')await shoppingPage();if(tab==='Little')await littlePage();if(tab==='Dates')await datesPage();if(tab==='Documents')await documentsPage();if(tab==='Weekly')await weeklyPage();if(tab==='Notifications')await notificationsPage();applyViewMode();}catch(e){$('#app').innerHTML=head('Something went wrong')+`<div class="card error">${esc(e.message||e)}</div><button onclick="location.reload()">Reload</button>`;console.error(e)}}
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){tab=b.dataset.tab;render()}});
 $('#app').addEventListener('click',e=>{const view=e.target.closest('[data-view]');if(view){viewProfileId=view.dataset.view;render();return}const go=e.target.closest('[data-go]');if(go){tab=go.dataset.go;render()}});
 function authPage(message='',mode='login'){
@@ -327,6 +328,84 @@ document.querySelectorAll('[data-edit-completion]').forEach(b=>b.onclick=()=>{co
 document.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>askDelete('chores',b.dataset.remove,'chore'));
 }
 
+
+const billingPrices={premium:{weekly:4.90,monthly:9.90,yearly:99},couple:{weekly:6.90,monthly:16.90,yearly:169},family:{weekly:8.90,monthly:22.90,yearly:229}};
+function loadCurlecCheckout(){
+ return new Promise((resolve,reject)=>{
+  if(window.Razorpay)return resolve();
+  const script=document.createElement('script');script.src='https://checkout.razorpay.com/v1/checkout.js';
+  script.onload=()=>resolve();script.onerror=()=>reject(new Error('Could not load the secure payment window.'));
+  document.head.appendChild(script);
+ });
+}
+async function subscriptionPage(){
+ const rows=await get('subscriptions','*',{eq:{household_id:me.house}});
+ const sub=rows[0]||null;
+ const defaultPlan=['premium','couple','family'].includes(sub?.plan)?sub.plan:(me.workspaceType==='family'?'family':me.workspaceType==='couple'?'couple':'premium');
+ const trialEnd=sub?.trial_ends_at?new Date(sub.trial_ends_at):null;
+ const trialActive=!!(sub?.status==='trialing'&&trialEnd&&trialEnd.getTime()>Date.now());
+ const daysLeft=trialActive?Math.max(1,Math.ceil((trialEnd.getTime()-Date.now())/86400000)):0;
+ const currentLabel=sub?.is_comped?'Founder complimentary access':sub?.status==='trialing'?(trialActive?'Free trial · '+daysLeft+' days left':'Trial ended'):sub?.status==='active'?'Active subscription':sub?.status==='past_due'?'Payment needs attention':sub?.status==='canceled'?'Cancelled':sub?.status==='expired'?'Expired':sub?.status==='pending'?'Payment setup pending':'Free access';
+ const currentPrice=sub?billingPrices[sub.plan]?.[sub.billing_interval]:null;
+ const planOptions=[['premium','Premium'],['couple','Couple'],['family','Family']];
+ const intervalOptions=[['weekly','Weekly'],['monthly','Monthly'],['yearly','Yearly']];
+ const rowsHtml='<div class="card"><span class="pill '+(sub?.is_comped?'green':'pink')+'">'+esc(currentLabel)+'</span><h2 style="margin-top:10px">'+esc(sub?.is_comped?'Our Home founder access':(sub?.plan||'Free').replace('_',' '))+'</h2><p class="hint">'+(trialActive?'Your current early-access trial ends on '+dateText(sub.trial_ends_at)+'.':sub?.is_comped?'This workspace is complimentary and will not be charged.':sub?.provider_subscription_id?'Billing interval: '+esc(sub.billing_interval||''):'No paid subscription is linked to this workspace yet.')+'</p>'+(sub?.cancel_at_period_end?'<p class="hint">Cancellation is scheduled at the end of the current billing period.</p>':'')+(currentPrice?' <p><strong>Current price: '+money(currentPrice, 'MYR')+' / '+esc(sub.billing_interval)+'</strong></p>':'')+'</div>';
+ $('#app').innerHTML=head('Plan & billing','Manage your workspace plan and recurring payments.')+rowsHtml+
+  (sub?.is_comped?'<div class="card"><h3>You have founder access</h3><p class="hint">Your original Our Home workspace has complimentary access while you build and test the product.</p></div>':
+   '<div class="card"><h2>Choose a plan</h2><label>Plan<select id="billingPlan">'+planOptions.map(p=>'<option value="'+p[0]+'" '+(p[0]===defaultPlan?'selected':'')+'>'+p[1]+'</option>').join('')+'</select></label><label>Billing frequency<select id="billingInterval">'+intervalOptions.map(p=>'<option value="'+p[0]+'" '+(p[0]==='monthly'?'selected':'')+'>'+p[1]+'</option>').join('')+'</select></label><p class="hint" id="billingPrice"></p><p class="hint">'+(trialActive?'If you authorise now, recurring charges are scheduled to begin after your trial ends on '+dateText(sub.trial_ends_at)+'. Curlec may perform a small card-authorisation check.':'Your subscription starts after you authorise payment with Curlec.')+'</p><button class="primary" id="subscribeNow">'+(trialActive?'Continue after my free trial':'Subscribe securely')+'</button></div>')+
+  (sub?.provider_subscription_id&&!sub?.is_comped&&['trialing','pending','active','past_due','paused'].includes(sub.status)?'<div class="card"><h3>Subscription controls</h3><p class="hint">You can cancel renewal from here. Access continues until the provider confirms the end of the paid period.</p><button class="danger" id="cancelSubscription">Cancel renewal</button></div>':'')+
+  '<div class="card"><h3>Lifetime access</h3><p class="hint">Lifetime will be a separate, limited one-time founding offer. It is not available as an automatic recurring plan yet.</p></div>'+
+  '<p class="hint">Prices shown are proposed launch prices in MYR. Checkout only works after the Curlec merchant account and secure server keys are configured. No payment details are stored by Our Home.</p>';
+ const updatePrice=()=>{
+  const plan=$('#billingPlan')?.value||defaultPlan,interval=$('#billingInterval')?.value||'monthly';
+  const amount=billingPrices[plan][interval];
+  if($('#billingPrice'))$('#billingPrice').textContent='RM '+amount.toFixed(2)+' / '+interval+'. Yearly plans are billed once per year.';
+ };
+ if($('#billingPlan'))$('#billingPlan').onchange=updatePrice;
+ if($('#billingInterval'))$('#billingInterval').onchange=updatePrice;
+ updatePrice();
+ if($('#subscribeNow'))$('#subscribeNow').onclick=async()=>{
+  const btn=$('#subscribeNow');btn.disabled=true;btn.textContent='Preparing secure checkout…';
+  try{
+   const plan=$('#billingPlan').value,interval=$('#billingInterval').value;
+   const {data,error}=await db.functions.invoke('curlec-create-subscription',{body:{household_id:me.house,plan:plan,billing_interval:interval}});
+   if(error)throw error;if(data?.error)throw new Error(data.error);
+   await loadCurlecCheckout();
+   const checkout=new window.Razorpay({
+    key:data.key_id,subscription_id:data.subscription_id,name:'Our Home',
+    description:plan.charAt(0).toUpperCase()+plan.slice(1)+' · '+interval,
+    prefill:{name:me.displayName,email:me.email},
+    theme:{color:'#A65B7D'},
+    handler:async response=>{
+     const {data:verified,error:verifyError}=await db.functions.invoke('curlec-confirm-subscription',{body:response});
+     if(verifyError)throw verifyError;if(!verified?.verified)throw new Error('We could not verify the payment authorisation. Please contact support.');
+     toast('Payment method authorised. Your subscription status will update securely.');
+     await render();
+    },
+    modal:{ondismiss:()=>toast('Checkout closed. No payment confirmation received.')}
+   });
+   checkout.open();
+  }catch(e){toast(e.message||'Unable to open checkout.');btn.disabled=false;btn.textContent=trialActive?'Continue after my free trial':'Subscribe securely';}
+ };
+ if($('#cancelSubscription'))$('#cancelSubscription').onclick=async()=>{
+  if(!confirm('Cancel automatic renewal for this workspace?'))return;
+  try{const {data,error}=await db.functions.invoke('curlec-cancel-subscription',{body:{household_id:me.house,cancel_at_period_end:true}});if(error)throw error;if(data?.error)throw new Error(data.error);toast('Cancellation request sent.');await render()}catch(e){fail(e)}
+ };
+}
+async function adminPage(){
+ if(!me.isAdmin){$('#app').innerHTML=head('Owner dashboard')+'<div class="card">Owner access only.</div>';return;}
+ $('#app').innerHTML=head('Owner dashboard','Private business overview for the Our Home owner.')+'<div class="card">Loading your business overview…</div>';
+ const {data,error}=await db.functions.invoke('owner-billing-dashboard',{method:'GET'});
+ if(error||data?.error)throw new Error(data?.error||error.message||'Could not load owner dashboard.');
+ const s=data.stats||{};
+ const stat=(label,value)=>'<div class="dash-stat soft-card"><small>'+esc(label)+'</small><b>'+esc(String(value))+'</b></div>';
+ const list=(data.subscriptions||[]).map(x=>row(esc(x.household_name),esc(x.members.join(', ')||'No members')+' · '+esc(x.plan)+' · '+esc(x.billing_interval)+' · '+esc(x.status),x.is_comped?'<span class="pill green">Founder</span>':x.trial_ends_at?'<span class="hint">Trial ends '+dateText(x.trial_ends_at)+'</span>':'' )).join('');
+ $('#app').innerHTML=head('Owner dashboard','Private business overview for the Our Home owner.')+
+  '<div class="dashboard-stats">'+stat('Total accounts',s.total_users||0)+stat('Workspaces',s.total_workspaces||0)+stat('Paid subscriptions',s.active_paid||0)+stat('Active trials',s.active_trials||0)+stat('Trials ending in 7 days',s.trials_ending_7_days||0)+stat('Past due',s.past_due||0)+stat('Founder workspaces',s.comped_workspaces||0)+stat('Estimated MRR',money(s.estimated_mrr_myr||0,'MYR'))+'</div>'+
+  '<div class="card"><h2>Recent workspaces</h2>'+(list||empty('No workspaces yet.'))+'</div>'+
+  '<p class="hint">MRR is an estimate from active subscriptions and the current proposed price table. It excludes taxes, payment fees, refunds and one-time lifetime sales.</p>';
+}
+
 async function familyPage(){
  const [children,expenses]=await Promise.all([
   get('child_profiles','*',{order:'created_at'}),
@@ -420,7 +499,7 @@ $('#addMilestone').onclick=()=>openModal('Add a memory',fields(null),v=>insert('
 document.querySelectorAll('[data-edit-milestone]').forEach(b=>b.onclick=()=>{const m=milestones.find(x=>x.id===b.dataset.editMilestone);if(m)openModal('Edit memory',fields(m),v=>update('life_milestones',m.id,{title:v.title,milestone_type:v.milestone_type,milestone_date:v.milestone_date,is_recurring:v.is_recurring,notes:v.notes||null}))});
 document.querySelectorAll('[data-delete-milestone]').forEach(b=>b.onclick=()=>askDelete('life_milestones',b.dataset.deleteMilestone,'memory'));
 }
-async function morePage(){const [reminders0,notifications0,health0]=await Promise.all([get('reminders','*',{order:'remind_at'}),get('notifications','*',{order:'created_at',ascending:false,limit:30}),get('health_entries','*',{order:'entry_date',ascending:false,limit:60})]);const personalView=viewProfileId==='all'||viewProfileId===me.id,reminders=personalView?reminders0:[],notifications=personalView?notifications0:[],health=viewProfileId==='all'?health0:health0.filter(h=>h.shared||h.owner_id===viewProfileId);$('#app').innerHTML=head('More','Your account, reminders and private records.')+`<div class="card"><h2>Profile</h2><p>${esc(viewProfileId==='all'||viewProfileId===me.id?me.displayName:personName(viewProfileId))}${viewProfileId==='all'||viewProfileId===me.id?' · '+esc(me.email):''}</p><p class="hint">${esc(viewProfileId==='all'?'Our Home':personName(viewProfileId))} · ${viewProfileId==='all'?'Household settings':'Profile view'}</p><button id="editProfile">Edit display name</button> <button id="changePassword">Change password</button> <button id="logout" class="danger">Log out</button></div>${section('Your spaces')}<div class="card"><p><strong>${esc(me.houseName||'Your space')}</strong></p><p class="hint">${me.profiles.map(p=>esc(p.display_name||p.person)).join(' · ')} · Personal records stay private unless shared.</p>${me.workspaces.length>1?'<label>Switch space<select id="workspaceSwitcher">'+me.workspaces.map(s=>'<option value="'+s.id+'" '+(s.id===me.house?'selected':'')+'>'+esc(s.name)+'</option>').join('')+'</select></label>':''}<button id="invitePartner" class="primary">＋ Invite partner or family member</button><p class="hint">Invite links expire after 7 days and can only be used once. You can share the link with someone you trust.</p></div>${section('Homepage layout')}<div class="card">${layoutChoices()}<p class="hint">This setting only changes your own homepage.</p></div>${section('Reminders',`<button class="small" id="addReminder">＋ Add</button>`)}<div class="card">${reminders.map(r=>row(esc(r.title),new Date(r.remind_at).toLocaleString('en-MY'),`<button class="small" data-remdone="${r.id}">${r.done?'Done':'Mark done'}</button>`)).join('')||empty('No reminders yet.')}</div>${section('Notifications')}<div class="card">${notifications.map(n=>row(esc(n.message),new Date(n.created_at).toLocaleString('en-MY'),n.read?'Read':'New')).join('')||empty('No notifications.')}</div>${section('Private wellbeing tracker',`<span class="pill pink">Private by default</span>`)}<div class="card"><p class="hint">Only you can see your entries unless you explicitly choose to share one. Your partner cannot edit your entries.</p><button id="addHealth">＋ Add private entry</button>${health.map(h=>row(`${esc(h.kind)} · ${dateText(h.entry_date)}`,`${esc(h.note||'')}`,h.shared?'<span class="pill">Shared</span>':'<span class="pill pink">Private</span>')).join('')}</div>${section('Our Home extras')}<div class="card"><div class="quick-grid"><button data-go="Work">🍼　Work & bookings</button><button data-go="Couple">♥　Our Time</button><button data-go="Shopping">🛒　Shopping list</button><button data-go="Little">💌　Little Things</button><button data-go="Dates">🌷　Dates & anniversaries</button><button data-go="Documents">📁　Documents</button><button data-go="Weekly">▦　Weekly planner</button><button data-go="Family">🧸　Children & expenses</button><button data-go="Cycle">🌸　Period & cycle tracker</button><button data-go="Notifications">🔔　Notifications</button></div></div>${section('Backup & export')}<div class="card"><p class="hint">Download a JSON backup of the records your account is allowed to read. Keep it somewhere safe.</p><button class="primary" id="backup">Download data backup</button></div>`;document.querySelectorAll('[data-layout]').forEach(b=>b.onclick=()=>saveHomeLayout(b.dataset.layout));$('#editProfile').onclick=()=>openModal('Display name',[{name:'display_name',label:'Display name',value:me.displayName,required:true}],async v=>{await q(db.from('profiles').update({display_name:v.display_name}).eq('id',me.id));me.displayName=v.display_name;await loadBase()});$('#changePassword').onclick=()=>openModal('Change password',[{name:'password',label:'New password (10+ characters)',type:'password',required:true}],async v=>{if(v.password.length<10)throw Error('Use at least 10 characters.');const {error}=await db.auth.updateUser({password:v.password});if(error)throw error});$('#logout').onclick=async()=>{await db.auth.signOut()};
+async function morePage(){const [reminders0,notifications0,health0]=await Promise.all([get('reminders','*',{order:'remind_at'}),get('notifications','*',{order:'created_at',ascending:false,limit:30}),get('health_entries','*',{order:'entry_date',ascending:false,limit:60})]);const personalView=viewProfileId==='all'||viewProfileId===me.id,reminders=personalView?reminders0:[],notifications=personalView?notifications0:[],health=viewProfileId==='all'?health0:health0.filter(h=>h.shared||h.owner_id===viewProfileId);$('#app').innerHTML=head('More','Your account, reminders and private records.')+`<div class="card"><h2>Profile</h2><p>${esc(viewProfileId==='all'||viewProfileId===me.id?me.displayName:personName(viewProfileId))}${viewProfileId==='all'||viewProfileId===me.id?' · '+esc(me.email):''}</p><p class="hint">${esc(viewProfileId==='all'?'Our Home':personName(viewProfileId))} · ${viewProfileId==='all'?'Household settings':'Profile view'}</p><button id="editProfile">Edit display name</button> <button id="changePassword">Change password</button> <button id="logout" class="danger">Log out</button></div>${section('Your spaces')}<div class="card"><p><strong>${esc(me.houseName||'Your space')}</strong></p><p class="hint">${me.profiles.map(p=>esc(p.display_name||p.person)).join(' · ')} · Personal records stay private unless shared.</p>${me.workspaces.length>1?'<label>Switch space<select id="workspaceSwitcher">'+me.workspaces.map(s=>'<option value="'+s.id+'" '+(s.id===me.house?'selected':'')+'>'+esc(s.name)+'</option>').join('')+'</select></label>':''}<button id="invitePartner" class="primary">＋ Invite partner or family member</button><p class="hint">Invite links expire after 7 days and can only be used once. You can share the link with someone you trust.</p></div>${section('Homepage layout')}<div class="card">${layoutChoices()}<p class="hint">This setting only changes your own homepage.</p></div>${section('Reminders',`<button class="small" id="addReminder">＋ Add</button>`)}<div class="card">${reminders.map(r=>row(esc(r.title),new Date(r.remind_at).toLocaleString('en-MY'),`<button class="small" data-remdone="${r.id}">${r.done?'Done':'Mark done'}</button>`)).join('')||empty('No reminders yet.')}</div>${section('Notifications')}<div class="card">${notifications.map(n=>row(esc(n.message),new Date(n.created_at).toLocaleString('en-MY'),n.read?'Read':'New')).join('')||empty('No notifications.')}</div>${section('Private wellbeing tracker',`<span class="pill pink">Private by default</span>`)}<div class="card"><p class="hint">Only you can see your entries unless you explicitly choose to share one. Your partner cannot edit your entries.</p><button id="addHealth">＋ Add private entry</button>${health.map(h=>row(`${esc(h.kind)} · ${dateText(h.entry_date)}`,`${esc(h.note||'')}`,h.shared?'<span class="pill">Shared</span>':'<span class="pill pink">Private</span>')).join('')}</div>${section('Our Home extras')}<div class="card"><div class="quick-grid"><button data-go="Work">🍼　Work & bookings</button><button data-go="Couple">♥　Our Time</button><button data-go="Shopping">🛒　Shopping list</button><button data-go="Little">💌　Little Things</button><button data-go="Dates">🌷　Dates & anniversaries</button><button data-go="Documents">📁　Documents</button><button data-go="Weekly">▦　Weekly planner</button><button data-go="Family">🧸　Children & expenses</button><button data-go="Cycle">🌸　Period & cycle tracker</button><button data-go="Subscription">💳　Plan & billing</button>${me.isAdmin?'<button data-go="Admin">📊　Owner dashboard</button>':''}<button data-go="Notifications">🔔　Notifications</button></div></div>${section('Backup & export')}<div class="card"><p class="hint">Download a JSON backup of the records your account is allowed to read. Keep it somewhere safe.</p><button class="primary" id="backup">Download data backup</button></div>`;document.querySelectorAll('[data-layout]').forEach(b=>b.onclick=()=>saveHomeLayout(b.dataset.layout));$('#editProfile').onclick=()=>openModal('Display name',[{name:'display_name',label:'Display name',value:me.displayName,required:true}],async v=>{await q(db.from('profiles').update({display_name:v.display_name}).eq('id',me.id));me.displayName=v.display_name;await loadBase()});$('#changePassword').onclick=()=>openModal('Change password',[{name:'password',label:'New password (10+ characters)',type:'password',required:true}],async v=>{if(v.password.length<10)throw Error('Use at least 10 characters.');const {error}=await db.auth.updateUser({password:v.password});if(error)throw error});$('#logout').onclick=async()=>{await db.auth.signOut()};
  if($('#workspaceSwitcher'))$('#workspaceSwitcher').onchange=async()=>{localStorage.setItem('our-home-active-workspace',$('#workspaceSwitcher').value);viewProfileId='all';await loadBase();await render()};
  if($('#invitePartner'))$('#invitePartner').onclick=()=>openModal('Invite to '+(me.houseName||'your space'),[{name:'email',label:'Email address (optional)',placeholder:'Leave blank for a shareable link'}],async v=>{
   const {data,error}=await db.rpc('create_workspace_invitation',{p_household_id:me.house,p_invited_email:v.email||null});
