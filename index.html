@@ -414,7 +414,7 @@ async function familyPage(){
   get('subscriptions','*',{eq:{household_id:me.house}})
  ]);
  const sub=subs[0];
- const familyAccess=!!(me.isAdmin||sub?.is_comped||((sub?.status==='active'||(sub?.status==='trialing'&&sub?.trial_ends_at&&Date.parse(sub.trial_ends_at)>Date.now()))&&sub?.plan==='family'));
+ const familyAccess=!!(sub?.is_comped||((sub?.status==='active'||(sub?.status==='trialing'&&sub?.trial_ends_at&&Date.parse(sub.trial_ends_at)>Date.now()))&&sub?.plan==='family'));
  const total=expenses.reduce((sum,x)=>sum+Number(x.amount||0),0);
  const ageText=dob=>{
   if(!dob)return 'Birthday not added';
@@ -459,7 +459,7 @@ async function cyclePage(){
   get('menstrual_logs','*',{order:'period_start',ascending:false,limit:36,eq:{owner_id:me.id}}),
   get('subscriptions','*')
  ]);
- const cycleAccess=!!(me.isAdmin||subRows.some(s=>s.is_comped||((s.status==='active'||(s.status==='trialing'&&s.trial_ends_at&&Date.parse(s.trial_ends_at)>Date.now()))&&['premium','couple','family'].includes(s.plan))));
+ const cycleAccess=!!(subRows.some(s=>s.is_comped||((s.status==='active'||(s.status==='trialing'&&s.trial_ends_at&&Date.parse(s.trial_ends_at)>Date.now()))&&['premium','couple','family'].includes(s.plan))));
  const ordered=rows.slice().sort((a,b)=>a.period_start.localeCompare(b.period_start));
  const gaps=ordered.slice(1).map((x,i)=>cycleDaysBetween(ordered[i].period_start,x.period_start)).filter(n=>n>0&&n<=120);
  const average=gaps.length?Math.round(gaps.reduce((a,b)=>a+b,0)/gaps.length):null;
