@@ -12,6 +12,7 @@
 - Data backup/export.
 - Household-level currency preference, local currency suggestion and record-level currency grouping (no automatic FX conversion).
 - In-app household notifications, unread badge and short-lived toast alerts.
+- Recipient-only Love Notes with per-user unread/read state on Home and Little Things.
 - Plan-aware locked cards for Family and Cycle features on the homepage.
 
 ## Required before public paid launch
