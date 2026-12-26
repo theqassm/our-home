@@ -8,7 +8,7 @@ function isoFromUnix(value){return value?new Date(Number(value)*1000).toISOStrin
 Deno.serve(async(req)=>{
  if(req.method!=="POST")return reply({error:"Method not allowed."},405);
  try{
-  const url=Deno.env.get("SUPABASE_URL"),keys=JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS")||"{}"),secretKey=(keys.default||Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")),webhookSecret=Deno.env.get("CURLEC_WEBHOOK_SECRET");
+  const url=Deno.env.get("SUPABASE_URL"),keys=JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS")||"{}"),secretKey=keys.default,webhookSecret=Deno.env.get("CURLEC_WEBHOOK_SECRET");
   if(!url||!secretKey||!webhookSecret)return reply({error:"Webhook configuration is incomplete."},500);
   const raw=await req.text(),signature=req.headers.get("X-Razorpay-Signature")||"",expected=await hmac(webhookSecret,raw);
   if(!equalSafe(expected,signature.toLowerCase()))return reply({error:"Invalid webhook signature."},401);
@@ -26,7 +26,7 @@ Deno.serve(async(req)=>{
     if(eventType==="subscription.authenticated")status=trialEnd>Date.now()?"trialing":"pending";
     else if(eventType==="subscription.activated")status=trialEnd>Date.now()?"trialing":"active";
     else if(eventType==="subscription.charged"||eventType==="subscription.resumed")status="active";
-    else if(eventType==="subscription.pending"||eventType==="subscription.halted")status="past_due";
+    else if(eventType==="subscription.pending"||eventType==="subscription.halted"||eventType==="payment.failed")status="past_due";
     else if(eventType==="subscription.paused")status="paused";
     else if(eventType==="subscription.cancelled")status="canceled";
     else if(eventType==="subscription.completed"||eventType==="subscription.expired")status="expired";
@@ -34,7 +34,7 @@ Deno.serve(async(req)=>{
     if(subEntity?.current_start)patch.current_period_start=isoFromUnix(subEntity.current_start);
     if(subEntity?.current_end)patch.current_period_end=isoFromUnix(subEntity.current_end);
     if(eventType==="subscription.charged"){patch.last_payment_at=paymentEntity?.created_at?isoFromUnix(paymentEntity.created_at):new Date().toISOString();if(paymentEntity?.id)patch.provider_payment_id=paymentEntity.id;patch.cancel_at_period_end=false;}
-    await admin.from("subscriptions").update(patch).eq("household_id",sub.household_id);
+    const {error:updateError}=await admin.from("subscriptions").update(patch).eq("household_id",sub.household_id);if(updateError)return reply({error:"Could not update the subscription from this webhook."},500);
    }
   }
   await admin.from("billing_webhook_events").update({processed_at:new Date().toISOString()}).eq("provider_event_id",eventId);
