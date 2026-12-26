@@ -8,7 +8,7 @@ Deno.serve(async(req)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
  if(req.method!=="POST")return reply({error:"Method not allowed."},405);
  try{
-  const url=Deno.env.get("SUPABASE_URL"),keys=JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS")||"{}"),secretKey=(keys.default||Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"));
+  const url=Deno.env.get("SUPABASE_URL"),keys=JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS")||"{}"),secretKey=keys.default;
   const keyId=Deno.env.get("CURLEC_KEY_ID"),keySecret=Deno.env.get("CURLEC_KEY_SECRET");
   if(!url||!secretKey)return reply({error:"Server configuration is incomplete."},500);
   if(!keyId||!keySecret)return reply({error:"Curlec test credentials have not been configured yet."},503);
@@ -39,7 +39,7 @@ Deno.serve(async(req)=>{
    if(saveError){const {data:raced}=await admin.from("billing_plans").select("*").eq("plan",plan).eq("billing_interval",interval).maybeSingle();if(!raced)return reply({error:"Could not save the billing plan. Please retry."},500);billingPlan=raced;}else billingPlan=savedPlan;
   }
   const trialEndMs=sub.trial_ends_at?Date.parse(sub.trial_ends_at):0,hasTrialTime=trialEndMs>Date.now()+60000;
-  const totalCount=interval==="weekly"?5200:interval==="monthly"?1200:100;
+  const totalCount=interval==="weekly"?1560:interval==="monthly"?360:30;
   const requestBody={plan_id:billingPlan.provider_plan_id,total_count:totalCount,quantity:1,customer_notify:true,notes:{product:"Our Home",household_id:householdId,user_id:user.id,plan:plan,billing_interval:interval}};
   if(hasTrialTime)requestBody.start_at=Math.floor(trialEndMs/1000);
   const response=await fetch("https://api.razorpay.com/v1/subscriptions",{method:"POST",headers:{"Authorization":apiAuth(keyId,keySecret),"Content-Type":"application/json"},body:JSON.stringify(requestBody)});
