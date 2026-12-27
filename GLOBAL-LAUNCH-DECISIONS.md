@@ -15,7 +15,7 @@ Approved product direction (2026-12-27)
 - Landing page: clear “Create your home” and “Have an account? Log in now” paths; international positioning and truthful early-access/payment status.
 
 ## Launch-critical implementation work
-1. Implemented: notification centre with read/unread state, unread count, notification history, event filtering and live in-app updates scoped to the active household. Remaining: optional browser/device push requires a service worker, push subscription storage, secure server sender, permission UX and device testing. Do not represent in-app realtime as device push.
+1. Implemented: notification centre with read/unread state, unread count, notification history, event filtering and live in-app updates scoped to the active household. The service worker now supports static app-shell caching and offline navigation fallback. Remaining: optional browser/device push requires push subscription storage, a secure server sender, VAPID keys, permission UX and device testing. Do not represent in-app realtime as device push.
 2. Implemented: homepage priority panel, separate Life Journey destination, and recipient homepage love notes with persistent unread/read state.
 3. Implemented: entitlement-aware Home Extras on the homepage, locked cards identify the required plan, and server-side/RLS checks enforce Family and Cycle feature writes.
 4. Implemented: signup confirmation, live character count, show/hide controls and mismatch validation. Password recovery has a dedicated live-app reset screen; end-to-end email verification remains blocked by the built-in SMTP limit until custom SMTP is configured.
