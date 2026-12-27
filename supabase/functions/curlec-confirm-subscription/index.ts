@@ -11,7 +11,7 @@ Deno.serve(async(req)=>{
   const url=Deno.env.get("SUPABASE_URL"),keys=JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS")||"{}"),secretKey=keys.default,curlecSecret=Deno.env.get("CURLEC_KEY_SECRET");
   if(!url||!secretKey)return reply({error:"Server configuration is incomplete."},500);
   if(!curlecSecret)return reply({error:"Curlec credentials have not been configured yet."},503);
-  const token=(req.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"");if(!token)return reply({error:"Please sign in again."},401);
+  const token=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");if(!token)return reply({error:"Please sign in again."},401);
   const admin=createClient(url,secretKey,{auth:{persistSession:false,autoRefreshToken:false}});
   const {data:userData,error:userError}=await admin.auth.getUser(token);if(userError||!userData?.user)return reply({error:"Your session has expired. Please sign in again."},401);
   const body=await req.json(),paymentId=String(body.razorpay_payment_id||""),subscriptionId=String(body.razorpay_subscription_id||""),signature=String(body.razorpay_signature||"");
