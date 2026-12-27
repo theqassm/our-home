@@ -20,41 +20,46 @@ jobs:
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
         run: |
           node <<'NODE'
-          const url = process.env.SUPABASE_URL;
-          const key = process.env.SUPABASE_SERVICE_KEY;
-          if (!url || !key) {
-            coreOutput('skipped', 'true');
-            console.log('Health check skipped: configure SUPABASE_URL and SUPABASE_SERVICE_KEY repository secrets.');
-            process.exit(0);
-          }
+          const fs = require('node:fs');
           function coreOutput(name, value) {
-            const fs = require('node:fs');
             fs.appendFileSync(process.env.GITHUB_OUTPUT, name + '=' + value + '\n');
           }
-          const since = new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString();
-          const endpoint = new URL('/rest/v1/app_logs', url);
-          endpoint.searchParams.set('select', 'id');
-          endpoint.searchParams.set('severity', 'eq.error');
-          endpoint.searchParams.set('created_at', 'gt.' + since);
-          const response = await fetch(endpoint, {
-            headers: {
-              apikey: key,
-              Authorization: 'Bearer ' + key,
-              Prefer: 'count=exact',
-              Range: '0-0'
+          (async () => {
+            const url = process.env.SUPABASE_URL;
+            const key = process.env.SUPABASE_SERVICE_KEY;
+            if (!url || !key) {
+              coreOutput('skipped', 'true');
+              console.log('Health check skipped: configure SUPABASE_URL and SUPABASE_SERVICE_KEY repository secrets.');
+              return;
             }
+            const since = new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString();
+            const endpoint = new URL('/rest/v1/app_logs', url);
+            endpoint.searchParams.set('select', 'id');
+            endpoint.searchParams.set('severity', 'eq.error');
+            endpoint.searchParams.set('created_at', 'gt.' + since);
+            const response = await fetch(endpoint, {
+              headers: {
+                apikey: key,
+                Authorization: 'Bearer ' + key,
+                Prefer: 'count=exact',
+                Range: '0-0'
+              }
+            });
+            if (!response.ok) {
+              const body = (await response.text()).slice(0, 1000);
+              throw new Error('Supabase health query failed (' + response.status + '): ' + body);
+            }
+            const range = response.headers.get('content-range') || '';
+            const match = range.match(/\\/(\\d+)$/);
+            if (!match) throw new Error('Could not read exact app_logs count from Content-Range: ' + range);
+            const count = Number(match[1]);
+            coreOutput('count', String(count));
+            coreOutput('since', since);
+            console.log('Found ' + count + ' error log(s) since ' + since);
+          })().catch(error => {
+            console.error(error);
+            process.exit(1);
           });
-          if (!response.ok) {
-            const body = (await response.text()).slice(0, 1000);
-            throw new Error('Supabase health query failed (' + response.status + '): ' + body);
-          }
-          const range = response.headers.get('content-range') || '';
-          const match = range.match(/\/(\d+)$/);
-          if (!match) throw new Error('Could not read exact app_logs count from Content-Range: ' + range);
-          const count = Number(match[1]);
-          coreOutput('count', String(count));
-          coreOutput('since', since);
-          console.log('Found ' + count + ' error log(s) since ' + since);
           NODE
 
       - name: Create one health alert issue when error count exceeds five
@@ -86,6 +91,5 @@ jobs:
               owner: context.repo.owner,
               repo: context.repo.repo,
               title,
-              body,
-              labels: ['health-check']
+              body
             });
