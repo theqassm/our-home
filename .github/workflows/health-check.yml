@@ -1,0 +1,95 @@
+name: Our Home health check
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check-errors:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Count application errors from the last six hours
+        id: errors
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          function coreOutput(name, value) {
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, name + '=' + value + '\n');
+          }
+          (async () => {
+            const url = process.env.SUPABASE_URL;
+            const key = process.env.SUPABASE_SERVICE_KEY;
+            if (!url || !key) {
+              coreOutput('skipped', 'true');
+              console.log('Health check skipped: configure SUPABASE_URL and SUPABASE_SERVICE_KEY repository secrets.');
+              return;
+            }
+            const since = new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString();
+            const endpoint = new URL('/rest/v1/app_logs', url);
+            endpoint.searchParams.set('select', 'id');
+            endpoint.searchParams.set('severity', 'eq.error');
+            endpoint.searchParams.set('created_at', 'gt.' + since);
+            const response = await fetch(endpoint, {
+              headers: {
+                apikey: key,
+                Authorization: 'Bearer ' + key,
+                Prefer: 'count=exact',
+                Range: '0-0'
+              }
+            });
+            if (!response.ok) {
+              const body = (await response.text()).slice(0, 1000);
+              throw new Error('Supabase health query failed (' + response.status + '): ' + body);
+            }
+            const range = response.headers.get('content-range') || '';
+            const match = range.match(/\/(\d+)$/);
+            if (!match) throw new Error('Could not read exact app_logs count from Content-Range: ' + range);
+            const count = Number(match[1]);
+            coreOutput('count', String(count));
+            coreOutput('since', since);
+            console.log('Found ' + count + ' error log(s) since ' + since);
+          })().catch(error => {
+            console.error(error);
+            process.exit(1);
+          });
+          NODE
+
+      - name: Create one health alert issue when error count exceeds five
+        if: steps.errors.outputs.skipped != 'true' && fromJSON(steps.errors.outputs.count || '0') > 5
+        uses: actions/github-script@v7
+        env:
+          ERROR_COUNT: ${{ steps.errors.outputs.count }}
+          WINDOW_START: ${{ steps.errors.outputs.since }}
+        with:
+          script: |
+            const count = Number(process.env.ERROR_COUNT);
+            const title = `Health alert: ${count} errors in last 6h`;
+            const query = `repo:${context.repo.owner}/${context.repo.repo} is:issue is:open in:title "Health alert:"`;
+            const existing = await github.rest.search.issuesAndPullRequests({q: query, per_page: 20});
+            if (existing.data.items.length) {
+              core.notice('An open health alert already exists; skipping duplicate issue creation.');
+              return;
+            }
+            const body = [
+              'Our Home recorded **' + count + ' error-level logs** in the latest six-hour window.',
+              '',
+              '- Window started: ' + process.env.WINDOW_START,
+              '- Checked at: ' + new Date().toISOString(),
+              '- Workflow run: ' + context.serverUrl + '/' + context.repo.owner + '/' + context.repo.repo + '/actions/runs/' + context.runId,
+              '',
+              'Review the private `app_logs` table using an authorised admin connection. Do not paste service keys, passwords or personal data into this issue.'
+            ].join('\n');
+            await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title,
+              body
+            });
