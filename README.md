@@ -5,7 +5,7 @@ A shared personal, couple and family life-management app for everyday plans, tas
 **Public early-access site:** https://theqassm.github.io/our-home/welcome.html  
 **App:** https://theqassm.github.io/our-home/
 
-The product is in early access. Paid checkout is disabled; final prices and plan inclusions are not approved yet.
+The product is in early access. Proposed Malaysian plan prices are informational only; paid checkout is disabled and no payment details are collected.
 
 ## Product experience
 
@@ -35,6 +35,8 @@ The product is in early access. Paid checkout is disabled; final prices and plan
 | `welcome.html` | Public multilingual landing page |
 | `manifest.webmanifest` | Web app manifest |
 | `icon.png` | App icon |
+| `service-worker.js` | Offline app-shell caching and navigation fallback |
+| `offline.html` | Offline fallback page |
 | `001_schema.sql` | Initial database schema reference |
 | `002_security.sql` | Initial security/RLS reference |
 | `PUBLIC-LAUNCH-CHECKLIST.md` | Release blockers and QA gates |
