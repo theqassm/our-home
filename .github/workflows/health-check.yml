@@ -50,7 +50,7 @@ jobs:
               throw new Error('Supabase health query failed (' + response.status + '): ' + body);
             }
             const range = response.headers.get('content-range') || '';
-            const match = range.match(/\\/(\\d+)$/);
+            const match = range.match(/\/(\d+)$/);
             if (!match) throw new Error('Could not read exact app_logs count from Content-Range: ' + range);
             const count = Number(match[1]);
             coreOutput('count', String(count));
