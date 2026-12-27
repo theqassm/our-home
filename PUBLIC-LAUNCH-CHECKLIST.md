@@ -2,6 +2,7 @@
 
 ## Already built
 - Public early-access landing page and signup.
+- PWA install support from the landing page and app, service-worker caching for the static app shell, and a friendly offline navigation fallback. Household data sync still requires internet; offline writes and push notifications are not implemented.
 - Calendar event create/edit/delete, individual work-shift create/edit/delete, saved custom shift template create/edit/delete, and recurring shift-rule create/edit/delete. Editing an individual generated shift detaches it from its recurring rule; rule edits can optionally refresh future generated shifts while preserving past shifts.
 - Landing page displays proposed Malaysian MYR monthly/yearly plan prices in English, Malay, Arabic and Chinese. The 7-day early-supporter price is clearly limited to the first year; checkout remains disabled and no payment details are collected.
 - Solo, Couple and Family workspaces.
