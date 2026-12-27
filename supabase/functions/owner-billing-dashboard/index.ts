@@ -8,7 +8,7 @@ Deno.serve(async(req)=>{
  if(req.method!=="GET")return reply({error:"Method not allowed."},405);
  try{
   const url=Deno.env.get("SUPABASE_URL"),keys=JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS")||"{}");if(!url||!keys.default)return reply({error:"Server configuration is incomplete."},500);
-  const token=(req.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"");if(!token)return reply({error:"Please sign in."},401);
+  const token=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");if(!token)return reply({error:"Please sign in."},401);
   const admin=createClient(url,keys.default,{auth:{persistSession:false,autoRefreshToken:false}});
   const {data:userData,error:userError}=await admin.auth.getUser(token);if(userError||!userData?.user)return reply({error:"Session expired."},401);
   const {data:adminRow}=await admin.from("platform_admins").select("user_id").eq("user_id",userData.user.id).maybeSingle();if(!adminRow)return reply({error:"Owner access only."},403);
