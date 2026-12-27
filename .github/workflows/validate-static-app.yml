@@ -1,0 +1,82 @@
+name: Validate static app
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate HTML, JavaScript and manifest
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check inline JavaScript and web manifest
+        run: |
+          python - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          import json
+          import subprocess
+          import tempfile
+
+          class InlineScriptParser(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.in_script = False
+                  self.current = []
+                  self.scripts = []
+
+              def handle_starttag(self, tag, attrs):
+                  if tag.lower() == "script":
+                      attrs = dict(attrs)
+                      self.in_script = "src" not in attrs
+                      self.current = []
+
+              def handle_data(self, data):
+                  if self.in_script:
+                      self.current.append(data)
+
+              def handle_endtag(self, tag):
+                  if tag.lower() == "script" and self.in_script:
+                      self.scripts.append("".join(self.current))
+                      self.in_script = False
+                      self.current = []
+
+          for filename in ("index.html", "welcome.html"):
+              parser = InlineScriptParser()
+              parser.feed(Path(filename).read_text(encoding="utf-8"))
+              if not parser.scripts:
+                  raise SystemExit(f"{filename}: no inline scripts found")
+              for number, script in enumerate(parser.scripts, start=1):
+                  with tempfile.NamedTemporaryFile(
+                      mode="w", suffix=".js", encoding="utf-8"
+                  ) as handle:
+                      handle.write(script)
+                      handle.flush()
+                      result = subprocess.run(
+                          ["node", "--check", handle.name],
+                          capture_output=True,
+                          text=True,
+                      )
+                  if result.returncode:
+                      print(f"{filename}, inline script {number}:")
+                      print(result.stdout)
+                      print(result.stderr)
+                      raise SystemExit(result.returncode)
+              print(f"{filename}: {len(parser.scripts)} inline script(s) passed")
+
+          json.loads(Path("manifest.webmanifest").read_text(encoding="utf-8"))
+          print("manifest.webmanifest: valid JSON")
+          PY
