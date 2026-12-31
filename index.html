@@ -180,6 +180,65 @@ input,select,textarea{background:#F1E9DE!important;border-color:#D9CFC2!importan
 .plan-card{border:1px solid #E7DCD4;border-radius:17px;background:#F5EEE4;padding:14px;margin:12px 0}
 .plan-card.plan-featured{background:#F9E6EB;border-color:#E7C5D0}
 .plan-card-head{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.plan-card h3{font-size:17px;margin:0}.plan-card .hint{margin:4px 0 0}.plan-price{display:flex;align-items:baseline;gap:5px;flex-wrap:wrap;margin:12px 0 7px}.plan-price strong{font-size:25px;letter-spacing:-.5px}.plan-price>span{font-size:12px;color:#77716F}.plan-price .plan-year{margin-left:auto;font-weight:700;color:#51464A}.plan-offer{background:#E7EFDF;border-radius:10px;padding:8px 10px;font-size:12px;margin:8px 0}.plan-card ul{padding-left:19px;margin:10px 0 13px;font-size:13px}.plan-card li{padding:3px 0}
+
+/* UI/UX polish pass: clearer hierarchy, calmer surfaces, and reliable touch targets. */
+:root{
+  --surface:#F0E8DC;
+  --surface-raised:#F7F0E8;
+  --rose-soft:#F6E2E7;
+  --sage-soft:#E7EFE1;
+  --focus:#B96F88;
+}
+html{scroll-behavior:smooth;scroll-padding-top:18px}
+body{min-width:320px;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+#app{min-width:0}
+main{width:100%;overflow-wrap:anywhere}
+button,input,select,textarea{touch-action:manipulation}
+button{font-weight:650;line-height:1.25;box-shadow:0 1px 2px #55463A08}
+button:hover:not(:disabled){filter:brightness(.985);border-color:#DCCBC4}
+button:active:not(:disabled){transform:translateY(1px) scale(.99)}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+input,select,textarea{background:#F7F0E8;border-color:#DED2C8;color:var(--ink);min-height:46px}
+textarea{min-height:96px}
+label{line-height:1.35;color:#57504B}
+.card,.soft-card,.stat,.overview-tile,.money-summary>div{min-width:0}
+.card{padding:15px}
+.section-head{align-items:center;gap:12px}
+.section-head h2{line-height:1.25}
+.row{gap:12px}
+.row-main{overflow-wrap:anywhere}
+.amount{font-variant-numeric:tabular-nums}
+.hint,.muted{line-height:1.45}
+.actions{gap:8px}
+.actions button{min-height:42px}
+.tabs button,.layout-picker button{min-height:40px}
+nav{padding-left:max(6px,env(safe-area-inset-left));padding-right:max(6px,env(safe-area-inset-right))}
+nav button{min-width:0;min-height:52px;justify-content:center;line-height:1.2}
+nav button .ico{line-height:1.2}
+#modal{padding: max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom))}
+#modal .panel{padding:18px 16px calc(18px + env(safe-area-inset-bottom));overscroll-behavior:contain}
+#modal .panel-head{padding-top:4px}
+.form-actions{position:sticky;bottom:-18px;background:var(--cream);padding:12px 0 max(2px,env(safe-area-inset-bottom));z-index:2}
+.form-actions button{min-height:46px}
+.calendar{gap:5px}
+.calendar button{min-height:44px}
+.empty{line-height:1.5}
+@media(max-width:390px){
+  main{padding-left:13px;padding-right:13px}
+  .welcome-card{min-height:145px;padding:14px 12px}
+  .overview-tile{padding:10px;min-height:96px}
+  .overview-tile b{font-size:18px}
+  .section-head{margin-top:19px}
+  nav button{font-size:9px}
+}
+@media(min-width:700px){
+  main{padding-left:22px;padding-right:22px}
+  #modal .panel{border-radius:22px}
+}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
+}
 </style>
 </head>
 <body>
